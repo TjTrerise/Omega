@@ -1,0 +1,386 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: Security Groups template 2019-01-14
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Application name and environment type.
+        Parameters:
+          - ApplicationName
+          - Environment
+      - Label:
+          default: VPC configuration
+        Parameters:
+          - VPC
+      - Label:
+          default: Security group configuration
+        Parameters:
+          - PublicIP
+          - PublicIPCIDR
+          - DatabaseOS
+
+    ParameterLabels:
+      ApplicationName:
+        default: "Application Name"
+      Environment:
+        default: "Deployment Environment"
+      PublicIP:
+        default: "Public IP"
+      PublicIPCIDR:
+        default: "Public IP CIDR"
+      DatabaseOS:
+        default: "Database Operating System"
+
+
+Parameters:
+  VPC:
+    Description: Name of an existing VPC
+    Type: AWS::EC2::VPC::Id
+    ConstraintDescription: must be the name of an existing vpc
+ 
+  Environment:
+    Description: The name of the environment
+    Type: String
+    AllowedValues:
+      - prod
+      - stage
+      - dev
+      - test
+    Default: dev
+ 
+  ApplicationName:
+    Description: The name of the application 
+    Type: String
+    AllowedPattern: '^[a-z0-9-]+$'
+    ConstraintDescription: "Application name is required and can only contain letters, numbers, and hyphens (no spaces)."
+
+    
+  PublicIP:
+    Type: String
+    Description: The IP for the bastion security group. Leave No if not required
+    Default: No
+    ConstraintDescription: "Must be 'No' or a valid IPv4 address (e.g., 10.0.0.1)."
+  
+  PublicIPCIDR:
+    Type: String
+    Description: The IP CIDR notation
+    Default: 32
+    ConstraintDescription: Must be a number between 0 and 32. If no public Ip has been provided just ignore.
+
+  DatabaseOS:
+    Description: The operating system of the DatabaseOS
+    Type: String
+    AllowedValues:
+      - MySQL
+      - PostgreSQL
+      - Microsoft SQL
+      - MongoDB
+      - Redis
+      - Memcached
+      - Cassandra
+      - N/A
+    Default: N/A
+
+Conditions: 
+  IsPublicIP: !Not [!Equals [!Ref PublicIP, false]]
+  IsMySQL: !Equals [!Ref DatabaseOS, "MySQL" ]
+  IsPostgreSQL: !Equals [!Ref DatabaseOS, "PostgreSQL" ]
+  IsMicrosoftSQL: !Equals [!Ref DatabaseOS, "Microsoft SQL" ]
+  IsMongoDB: !Equals [!Ref DatabaseOS, "MongoDB" ]
+  IsRedis: !Equals [ !Ref DatabaseOS, "Redis" ]
+  IsMemcached: !Equals [!Ref DatabaseOS, "Memcached" ]
+  IsCassandra: !Equals [!Ref DatabaseOS, "Cassandra" ]
+
+Resources:
+
+  BastionDefaultSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub 'Bastion-${ApplicationName}-${Environment}'
+      GroupDescription: Allow SSH from your own IP
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - !If 
+          - IsPublicIP
+          - IpProtocol: tcp
+            FromPort: 22
+            ToPort: 22
+            CidrIp: !Sub "${PublicIP}/${PublicIPCIDR}"
+            Description: SSH for Admin
+          - !Ref 'AWS::NoValue'
+
+  ALBDefaultSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub 'ALB-${ApplicationName}-${Environment}'
+      GroupDescription: !Sub 'ALB-${ApplicationName}-${Environment}'
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+      Tags:
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: !Ref ApplicationName
+
+  LambdaDefaultSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub 'Lambda-${ApplicationName}-${Environment}'
+      GroupDescription: Allow Lambda traffic
+      VpcId: !Ref VPC
+      Tags:
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: !Ref ApplicationName
+
+  LambdaSecurityGroupInboundRule:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref LambdaDefaultSG
+      IpProtocol: -1 
+      SourceSecurityGroupId: !Ref LambdaDefaultSG
+
+  WebDefaultSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub 'WebTier-${ApplicationName}-${Environment}'
+      GroupDescription: !Sub 'Instance-${ApplicationName}-${Environment}'
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: -1 
+          SourceSecurityGroupId: !Ref BastionDefaultSG
+      Tags:
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: !Ref ApplicationName
+
+  WebSecurityGroupRule:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref WebDefaultSG
+      IpProtocol: -1 
+      SourceSecurityGroupId: !Ref WebDefaultSG 
+      Description: Allow internal app-to-app communication
+        
+  IntALBDefaultSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub 'IntALB-${ApplicationName}-${Environment}'
+      GroupDescription: !Sub 'IntALB-${ApplicationName}-${Environment}'
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          SourceSecurityGroupId: !Ref WebDefaultSG
+      Tags:
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: !Ref ApplicationName
+      
+  AppDefaultSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub 'AppTier-${ApplicationName}-${Environment}'
+      GroupDescription: !Sub '${ApplicationName}-${Environment}'
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8080
+          ToPort: 8080
+          SourceSecurityGroupId: !Ref IntALBDefaultSG
+        - IpProtocol: tcp
+          FromPort: 8080 
+          ToPort: 8080
+          SourceSecurityGroupId: !Ref ALBDefaultSG
+        - IpProtocol: tcp
+          FromPort: 8080
+          ToPort: 8080
+          SourceSecurityGroupId: !Ref WebDefaultSG
+        - IpProtocol: -1 
+          SourceSecurityGroupId: !Ref BastionDefaultSG
+      Tags:
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: !Ref ApplicationName
+
+  AppSecurityGroupRule:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref AppDefaultSG
+      IpProtocol: -1 
+      SourceSecurityGroupId: !Ref AppDefaultSG 
+      Description: Allow internal app-to-app communication
+
+  EndpointDefaultSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub 'Endpoint-${ApplicationName}-${Environment}'
+      GroupDescription: Default security group for VPC endpoints
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: -1 
+          SourceSecurityGroupId: !Ref BastionDefaultSG
+        - IpProtocol: -1 
+          SourceSecurityGroupId: !Ref AppDefaultSG
+        - IpProtocol: -1 
+          SourceSecurityGroupId: !Ref WebDefaultSG
+        - IpProtocol: -1
+          SourceSecurityGroupId: !Ref LambdaDefaultSG
+
+  RDSDefaultSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub 'RDS-${ApplicationName}-${Environment}'
+      GroupDescription: !Sub 'RDS-${ApplicationName}-${Environment}'
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - !If 
+          - IsMySQL
+          - IpProtocol: tcp
+            FromPort: 3306
+            ToPort: 3306
+            SourceSecurityGroupId: !Ref AppDefaultSG
+            Description: MySQL connections
+          - !Ref 'AWS::NoValue'
+        - !If 
+          - IsPostgreSQL
+          - IpProtocol: tcp
+            FromPort: 5432
+            ToPort: 5432
+            SourceSecurityGroupId: !Ref AppDefaultSG
+            Description: PostgreSQL connections
+          - !Ref 'AWS::NoValue'
+        - !If    
+          - IsMicrosoftSQL
+          - IpProtocol: tcp
+            FromPort: 1433
+            ToPort: 1433
+            SourceSecurityGroupId: !Ref AppDefaultSG
+            Description: Microsoft SQL connections
+          - !Ref 'AWS::NoValue'
+        - !If
+          - IsMongoDB
+          - IpProtocol: tcp
+            FromPort: 27017
+            ToPort: 27017
+            SourceSecurityGroupId: !Ref AppDefaultSG
+            Description: MongoDB connections
+          - !Ref 'AWS::NoValue'
+        - !If
+          - IsRedis 
+          - IpProtocol: tcp
+            FromPort: 6379
+            ToPort: 6379
+            SourceSecurityGroupId: !Ref AppDefaultSG
+            Description: Redis connections
+          - !Ref 'AWS::NoValue'
+        - !If 
+          - IsMemcached
+          - IpProtocol: tcp
+            FromPort: 11211
+            ToPort: 11211
+            SourceSecurityGroupId: !Ref AppDefaultSG
+            Description: Memcached connections
+          - !Ref 'AWS::NoValue'
+        - !If
+          - IsCassandra
+          - IpProtocol: tcp
+            FromPort: 9042
+            ToPort: 9042
+            SourceSecurityGroupId: !Ref AppDefaultSG
+            Description: Cassandra connections
+          - !Ref 'AWS::NoValue'
+        - IpProtocol: -1 
+          SourceSecurityGroupId: !Ref BastionDefaultSG
+        - IpProtocol: -1 
+          SourceSecurityGroupId: !Ref LambdaDefaultSG
+        - IpProtocol: -1 
+          SourceSecurityGroupId: !Ref EndpointDefaultSG
+      Tags:
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: !Ref ApplicationName
+
+  EFSDefaultSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub 'EFS-${ApplicationName}-${Environment}'
+      GroupDescription: !Sub 'EFS-${ApplicationName}-${Environment}'
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 2049
+          ToPort: 2049
+          SourceSecurityGroupId: !Ref AppDefaultSG
+        - IpProtocol: tcp
+          FromPort: 2049
+          ToPort: 2049
+          SourceSecurityGroupId: !Ref WebDefaultSG
+        - IpProtocol: -1 
+          SourceSecurityGroupId: !Ref BastionDefaultSG
+      Tags:
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: !Ref ApplicationName
+
+Outputs:
+
+  ALBDefaultSG:
+    Description: Load Balancer Default SG
+    Value: !Ref ALBDefaultSG
+
+  WebDefaultSG:
+    Description: Security Group For Web Facing applications
+    Value: !Ref WebDefaultSG
+
+  IntALBDefaultSG:
+    Description: Internal Load Balancer Default SG
+    Value: !Ref IntALBDefaultSG
+
+  AppDefaultSG:
+    Description: App Default SG
+    Value: !Ref AppDefaultSG
+ 
+  RDSDefaultSG:
+    Description: RDS Default SG
+    Value: !Ref RDSDefaultSG
+  
+  EFSDefaultSG:
+    Description: EFS Default SG
+    Value: !Ref EFSDefaultSG
+
+  BastionDefaultSG:
+    Description: The Bastion default sg
+    Value: !Ref BastionDefaultSG
+
+  LambdaDefaultSG:
+    Description: The default SG for Lambda
+    Value: !Ref LambdaDefaultSG
+
+  EndpointDefaultSG:
+    Description: The default SG for endpoints
+    Value: !Ref EndpointDefaultSG

@@ -1,0 +1,71 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: S3 Bucket creation for hosting website files
+Parameters:
+  Environment:
+    Description: The name of the environment
+    Type: String
+    AllowedValues:
+      - prod
+      - stage
+      - dev
+      - test
+    Default: dev
+  ApplicationName:
+    Description: The name of the application
+    Type: String
+    Default: omega
+    AllowedPattern: '^[a-z0-9\-]+$'
+    ConstraintDescription: Application name is required and can only contain letters, numbers, and hyphens (no spaces).
+  WebsiteUniquePrefix:
+    Type: String
+    Description: A prefix to add to your buckets to make them unique
+    AllowedPattern: '^[a-z0-9\-]+$'
+    Default: website
+    
+Resources:
+  WebsiteBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${ApplicationName}-${Environment}-${WebsiteUniquePrefix}-${AWS::AccountId}-${AWS::Region}"
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      Tags:
+        - Key: Application
+          Value: !Ref ApplicationName
+        - Key: Environment
+          Value: !Ref Environment
+
+  WebsiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebsiteBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Id: PolicyForCloudFrontPrivateContent
+        Statement:
+          - Sid: AllowCloudFrontServicePrincipal
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub "arn:aws:s3:::${WebsiteBucket}/*"
+            Condition:
+              StringLike:
+                AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/*"
+
+Outputs:
+  
+  WebsiteBucket:
+    Description: The bucket for the website
+    Value: !Ref WebsiteBucket
+
+
+  WebsiteBucketDomainName:
+    Description: The regional domain name of the website bucket
+    Value: !GetAtt WebsiteBucket.RegionalDomainName

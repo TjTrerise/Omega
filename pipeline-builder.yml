@@ -1,0 +1,311 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: Template that will create pipeline for deployment of deployment pipeline
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Project information
+        Parameters:
+          - ApplicationName
+          - Environment
+      - Label:
+          default: GitHub details
+        Parameters:
+          - RepoOwner
+          - RepoName
+          - RepoBranch
+          - CodeStarConnection
+      - Label:
+          default: Pipeline configuration
+        Parameters:
+          - PipelineParameterFileName
+          - MainCodePipelineName
+      - Label:
+          default: Bucket configuration
+      - Label:
+          default: SNS information
+        Parameters:
+          - CreateEmailParameter
+          - PipelineSNS
+
+    ParameterLabels:
+      ApplicationName:
+        default: "Application Name"
+      Environment:
+        default: "Deployment Environment"
+      RepoOwner:
+        default: "Repository Owner"
+      RepoName:
+        default: "Repository Name"
+      RepoBranch:
+        default: "Repository Branch"
+      CodeStarConnection:
+        default: "CodeStar Connection"        
+      PipelineParameterFileName:
+        default: "Pipeline Parameter File Name"
+      MainCodePipelineName:
+        default: "Main CodePipeline Name"
+      CreateEmailParameter:
+        default: "Create Email Parameter"
+      PipelineSNS:
+        default: "Pipeline SNS"
+
+Parameters:
+  
+  RepoOwner:
+    Type: String
+    Description: The name of the owner of the repository. Cannot be blank. Can enter a single character if this is for the secondary region
+    MinLength: 1
+    ConstraintDescription: The repository owner cannot be blank. Can enter a single character if this is for the secondary region
+  
+  CodeStarConnection:
+    Type: String
+    Description: The unique number at the end of the codestar connection. (e.g /<12345>)
+    NoEcho: True
+    MinLength: 1
+    ConstraintDescription: The CodeStar connection number can't be blank. Can enter a single character if this is for the secondary region
+  
+  RepoName:
+    Type: String
+    Description: Git repository name. Cannot be blank. Can enter a single character if this is for the secondary region
+    MinLength: 1
+    ConstraintDescription: RepoOwner cannot be blank. Can enter a single character if this is for the secondary region
+  
+  RepoBranch:
+    Type: String
+    Description: The branch of the repo to use.
+    Default: dev
+    MinLength: 1
+    ConstraintDescription: The repository branch cannot be blank. Can enter a single character if this is for the secondary region
+ 
+  Environment:
+    Description: The name of the environment
+    Type: String
+    AllowedValues:
+      - prod
+      - stage
+      - dev
+      - test
+    Default: dev
+  
+  PipelineParameterFileName:
+    Description: Filename of this environment parameter file found in the /pipeline-params/ directory. 
+    Type: String
+    AllowedValues:
+      - prod.json
+      - stage.json
+      - dev.json
+      - test.json
+    Default: dev.json
+  
+  MainCodePipelineName:
+    Description: The name of the pipeline, the environment will be appended to the name. Can enter a single character if this is for the secondary region.
+    Type: String
+    MinLength: 1
+    ConstraintDescription: You must name the pipeline. Can enter a single character if this is for the secondary region.
+  
+  ApplicationName:
+    Description: The name of the application 
+    Type: String
+    AllowedPattern: '^[a-z0-9-]+$'
+    ConstraintDescription: Application name is required and can only contain letters, numbers, and hyphens (no spaces).
+
+  PipelineSNS:
+    Type: String
+    Description: Email for SNS notifications.
+    NoEcho: true
+  
+  CreateEmailParameter:
+    Type: String
+    Description: Does a parameter for the SNS topic need to be made? If launching cross region make sure to select yes for both.
+    AllowedValues:
+      - Yes
+      - No
+    Default: Yes
+
+
+Conditions:
+
+  CreateParameter: !Equals [!Ref CreateEmailParameter, true]
+
+Resources:
+  
+  EmailParam:
+    Condition: CreateParameter
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${ApplicationName}/${Environment}/emails"
+      Description: "Email address for pipeline notifications"
+      Type: String
+      Value: !Ref PipelineSNS
+
+
+  PrimaryArtifactBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${ApplicationName}-${Environment}-${MainCodePipelineName}-${AWS::AccountId}-${AWS::Region}"
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+
+  CFNRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - Action:
+              - sts:AssumeRole
+            Effect: Allow
+            Principal:
+              Service:
+                - cloudformation.amazonaws.com
+        Version: '2012-10-17'
+      Path: /
+      Policies:
+        - PolicyName: !Sub "CFN-${ApplicationName}-${Environment}"
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Action:
+                  - ec2:*
+                  - ecr:*
+                  - s3:*
+                  - iam:*
+                  - logs:*
+                  - cloudwatch:*
+                  - events:*
+                  - lambda:*
+                  - codebuild:*
+                  - codepipeline:*
+                  - kms:*
+                  - sns:*
+                  - codestar-connections:*
+                  - codestar-notifications:*
+                  - ecs:*
+                  - application-autoscaling:*
+                  - ssm:*
+                  - rds:*
+                  - codecommit:*
+                  - elasticloadbalancing:*
+                  - autoscaling:*
+                  - secretsmanager:*
+                Effect: Allow
+                Resource: '*'
+
+  PipelineRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - Action:
+              - sts:AssumeRole
+            Effect: Allow
+            Principal:
+              Service:
+                - codepipeline.amazonaws.com
+        Version: '2012-10-17'
+      Path: /
+      Policies:
+        - PolicyName: !Sub "CodePipelineBuilder-${ApplicationName}-${Environment}"
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Action:
+                  - s3:*
+                  - cloudformation:*
+                  - iam:*
+                  - sns:*
+                  - lambda:*
+                  - kms:*
+                  - codestar-connections:*
+                  - ec2:*
+                  - ecr:*
+                  - logs:*
+                  - cloudwatch:*
+                  - events:*
+                  - ssm:*
+                  - codebuild:*
+                  - codepipeline:*
+                  - codestar-notifications:*
+                  - application-autoscaling:*
+                  - ssm:*
+                  - secretsmanager:*
+                Effect: Allow
+                Resource: '*'
+
+  Pipeline:
+    Type: AWS::CodePipeline::Pipeline
+    Properties:
+      PipelineType: V2
+      # Only run when the deployment pipeline's own definition changes.
+      # The deployment pipeline excludes these same paths, so a push only triggers the pipeline it affects.
+      Triggers:
+        - ProviderType: CodeStarSourceConnection
+          GitConfiguration:
+            SourceActionName: CloudFormationGit
+            Push:
+              - Branches:
+                  Includes:
+                    - !Ref RepoBranch
+                FilePaths:
+                  Includes:
+                    - codepipeline.yml
+                    - pipeline-params/**
+      ArtifactStore:
+        Location: !Ref PrimaryArtifactBucket
+        Type: S3
+      DisableInboundStageTransitions: []
+      Name: !Sub ${ApplicationName}-${Environment}-${MainCodePipelineName}-Builder
+      RoleArn: !GetAtt 'PipelineRole.Arn'
+      Stages:
+        - Name: Source
+          Actions:
+            - Name: CloudFormationGit
+              ActionTypeId:
+                Category: Source
+                Owner: AWS
+                Version: "1"
+                Provider: CodeStarSourceConnection
+              Configuration:
+                ConnectionArn: !Sub "arn:aws:codeconnections:${AWS::Region}:${AWS::AccountId}:connection/${CodeStarConnection}"
+                FullRepositoryId: !Sub ${RepoOwner}/${RepoName}
+                BranchName: !Ref RepoBranch
+                OutputArtifactFormat: "CODE_ZIP"
+              OutputArtifacts:
+                - Name: SourceArtifact
+              RunOrder: 1
+        - Name: ApprovalStage
+          Actions:
+            - Name: ApproveChanges
+              ActionTypeId:
+                Category: Approval
+                Owner: AWS
+                Version: '1'
+                Provider: Manual
+              RunOrder: 2
+        - Name: Deploy
+          Actions:
+            - Name: CreatePipeline
+              InputArtifacts:
+                - Name: SourceArtifact
+              ActionTypeId:
+                Category: Deploy
+                Owner: AWS
+                Provider: CloudFormation
+                Version: "1"
+              OutputArtifacts: []
+              Configuration:
+                ActionMode: CREATE_UPDATE
+                RoleArn: !GetAtt CFNRole.Arn
+                StackName: !Sub ${ApplicationName}-${Environment}-${MainCodePipelineName}
+                ChangeSetName: !Sub ${ApplicationName}-${Environment}-${MainCodePipelineName}
+                TemplatePath: SourceArtifact::codepipeline.yml
+                TemplateConfiguration: !Sub SourceArtifact::pipeline-params/${PipelineParameterFileName}
+                Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND
+              RunOrder: 3

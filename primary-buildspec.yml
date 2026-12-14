@@ -1,0 +1,69 @@
+version: 0.2
+env:
+  variables:
+    LINT_IGNORE: "W1031,W2001,W3010,W3002"
+ # Linter Skips
+ # W3002 - this may only work with package cli command
+ # W1031 - Function resolve error
+ # W3010 - Unused Mappings
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.13
+    commands:
+      - pip3 install cfn-lint
+
+  pre_build:
+    commands:
+      - echo "Running Linter..."
+
+  build:
+    commands:
+      - echo "Packaging CloudFormation, creating lambda buckets, and uploading website dependent files.."
+      - |
+        # Check to see if multi-region
+        if [ "$MultiRegion" = "true" ]; then
+          REGIONS="Primary Second Third Fourth Fifth Sixth"
+
+          for R in $REGIONS; do
+            REGION_VAR=$(eval echo \$${R}Region)
+            BUCKET_VAR=$(eval echo \$${R}Bucket)
+
+            if [ -n "$REGION_VAR" ] && [ -n "$BUCKET_VAR" ]; then
+              echo "Packaging $R Region ($REGION_VAR)..."
+
+              cfn-lint "cf-templates/$REGION_VAR/**/*.yml" --ignore-checks $LINT_IGNORE --info
+
+              # Package template
+              aws cloudformation package --template-file "cf-templates/$REGION_VAR/master.yml" --s3-bucket "$BUCKET_VAR" --output-template-file "${R,,}-packaged-master.yml" --region "$REGION_VAR"
+              if [ -d "lambda/$REGION_VAR" ]; then
+                aws s3 sync "lambda/$REGION_VAR/" "s3://$BUCKET_VAR"
+              else
+                echo "No lambda/$REGION_VAR directory. Skipping lambda sync."
+              fi
+            fi
+          done
+
+        # Single Region
+        else
+          echo "MultiRegion is false. Packaging for primary only..."
+          cfn-lint "cf-templates/$PrimaryRegion/**/*.yml" --ignore-checks $LINT_IGNORE --info
+          aws cloudformation package --template-file "cf-templates/$PrimaryRegion/master.yml" --s3-bucket "$PrimaryBucket" --output-template-file primary-packaged-master.yml
+
+          REGION_VAR="$PrimaryRegion"
+          if [ -d "lambda/$REGION_VAR" ]; then
+            aws s3 sync "lambda/$REGION_VAR/" "s3://$PrimaryBucket"
+          else
+            echo "No lambda/$REGION_VAR directory. Skipping lambda sync."
+          fi
+        fi
+
+  post_build:
+    commands:
+      - echo "Finished"
+
+artifacts:
+  files:
+    - '*-packaged-master.yml'
+    - 'params/**/*'

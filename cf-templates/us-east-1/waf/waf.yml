@@ -1,0 +1,936 @@
+
+Description: 'Template for deploying a WAF utilising AWS recommended policies and utilising a whitelist and CloudFormation header'
+AWSTemplateFormatVersion: '2010-09-09'
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Application name and environment type
+        Parameters:
+          - ApplicationName
+          - Environment
+      - Label:
+          default: What service you want to deploy the WAF to
+        Parameters:
+          - EndpointType
+      - Label:
+          default: Logging configuration
+        Parameters:
+          - WAFLogging
+          - NewLogBucket
+          - CurrentLogBucket
+      - Label:
+          default: WAF configuration
+        Parameters:
+          - OnlyAllowCloudFrontRule
+          - AWSManagedRulesAmazonIpReputationListRule
+          - CustomIPReputationListsRule
+          - AWSManagedRulesAnonymousIpListRule
+          - BadBotRule
+          - AWSManagedRulesSQLiRule
+          - CustomSqlInjectionRule
+          - CustomXssRule
+          - CustomScannersAndProbesRule
+          - CustomHttpFloodRegularRule
+          - CustomBadBotRuleFilter
+      - Label:
+          default: Whistlisted IP Configuration 
+        Parameters:
+         - AddWhitelist
+         - WhitelistParameter
+    
+    ParameterLabels:
+      ApplicationName:
+        default: "Application Name"
+      Environment:
+        default: "Deployment Environment"
+      EndpointType:
+        default: "Endpoint Type"
+      WAFLogging:
+        default: "WAF Logging"
+      NewLogBucket:
+        default: "New Log Bucket"
+      CurrentLogBucket:
+        default: "Current Log Bucket"
+      OnlyAllowCloudFrontRule:
+        default: "Only Allow CloudFront Rule"
+      AWSManagedRulesAmazonIpReputationListRule:
+        default: "AWS Managed Rules IP Reputation List"
+      CustomIPReputationListsRule:
+        default: "Custom IP Reputation List"
+      AWSManagedRulesAnonymousIpListRule:
+        default: "AWS Managed Anonymous IP List"
+      BadBotRule:
+        default: "Bad Bot Rule"
+      AWSManagedRulesSQLiRule:
+        default: "AWS Managed SQL Injection Rule"
+      CustomSqlInjectionRule:
+        default: "Custom SQL Injection Rule"
+      CustomXssRule:
+        default: "Custom Xss Rule"
+      CustomScannersAndProbesRule:
+        default: "Custom Scanners & Probes Rule"
+      CustomHttpFloodRegularRule:
+        default: "Custom HTTP Flooding Rule"
+      CustomBadBotRuleFilter:
+        default: "Custom Bad Bot FIlter"
+      AddWhitelist:
+        default: "Add Whitelist"
+      WhitelistParameter:
+        default: "Whitelist Parameter"
+
+Parameters:
+
+  Environment:
+    Description: The name of the environment
+    Type: String
+    AllowedValues:
+      - prod
+      - stage
+      - dev
+      - test
+    Default: dev
+ 
+  ApplicationName:
+    Description: The name of the application 
+    Type: String
+    AllowedPattern: '^[a-z0-9-]+$'
+    ConstraintDescription: "Application name is required and can only contain letters, numbers, and hyphens (no spaces)."
+
+ 
+  EndpointType:
+    Type: String
+    Default: ALB
+    AllowedValues:
+      - CloudFront
+      - ALB
+    Description: Choose which endpoint to deploy the WAF for. CloudFront must be deployed in us-east-1
+
+  WAFLogging:
+    Type: String
+    Description: Do you want to enable WAF logging?
+    Default: No
+    AllowedValues:
+      - Yes
+      - No
+
+  NewLogBucket:
+    Type: String
+    Description: Do you want to create a log bucket? 
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+  
+  CurrentLogBucket:
+    Type: String
+    Description: The ARN of your exisiting log bucket. Leave empty if you are creating a new bucket.
+    Default: ""
+
+  AddWhitelist:
+    Type: String
+    Description: Do you have a parameter store value with EIPs for the whitelist?
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+  
+  WhitelistParameter:
+    Type: String
+    Description: The parameter store value where your whitelist IPs are kept. Can be left blank if you aren't adding a whitelist. (e.g /ApplicationName/Environment/eips)
+  
+  OnlyAllowCloudFrontRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a rule for a secret CloudFront header?
+    Default: No
+
+  AWSManagedRulesAmazonIpReputationListRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a rule usingAmazon IP Reputation List?
+    Default: No
+
+  CustomIPReputationListsRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a rule for a custom IP reputation list?
+    Default: No
+  
+  AWSManagedRulesAnonymousIpListRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a rule using Amazon anonymous IP list?
+    Default: No
+
+  BadBotRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a bad bot rule based on an IP set?
+    Default: No
+
+  AWSManagedRulesSQLiRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a rule using Amazon managed SQL injection settings?
+    Default: No
+
+  CustomSqlInjectionRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a custom rule for SQL injection?
+    Default: No
+
+  CustomXssRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a custom rule for Xss?
+    Default: No
+
+  CustomScannersAndProbesRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a custom rule for scanners and probes?
+    Default: No
+
+  CustomHttpFloodRegularRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a custom rule for HTTP flooding?
+    Default: No
+
+  CustomBadBotRuleFilter:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a custom rule for a bad bot filter? 
+    Default: No
+
+Conditions:
+  
+  EnableWAFLogging: !Equals [!Ref WAFLogging, true]
+  CreateLogBucket: !Equals [!Ref NewLogBucket, true]
+  ConfigureWhitelist: !Equals [!Ref AddWhitelist, true]
+  AlbEndpoint: !Equals [!Ref EndpointType, "ALB"]
+  CreateOnlyAllowCloudFront: !Equals [!Ref OnlyAllowCloudFrontRule, true]
+  CreateAWSManagedRulesAmazonIpReputationList: !Equals [!Ref AWSManagedRulesAmazonIpReputationListRule, true]
+  CreateIPReputationListsRule: !Equals [!Ref CustomIPReputationListsRule, true]
+  CreateAWSManagedRulesAnonymousIpList: !Equals [!Ref AWSManagedRulesAnonymousIpListRule, true]
+  CreateBadBotRule: !Equals [!Ref BadBotRule, true]
+  CreateAWSManagedRulesSQLiRuleSet: !Equals [!Ref AWSManagedRulesSQLiRule, true]
+  CreateSqlInjectionRule: !Equals [!Ref  CustomSqlInjectionRule, true]
+  CreateXssRule: !Equals [!Ref CustomXssRule, true]
+  CreateScannersAndProbesRule: !Equals [!Ref CustomScannersAndProbesRule, true]
+  CreateHttpFloodRegularRule: !Equals [!Ref CustomHttpFloodRegularRule, true]
+  CreateBadBotRuleFilter: !Equals [!Ref CustomBadBotRuleFilter, true]
+
+Resources:
+ 
+  WhitelistFunction:
+    Type: AWS::Lambda::Function
+    Condition: ConfigureWhitelist
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      Environment:
+        Variables:
+          SSM_PATH: !Ref WhitelistParameter
+          IPSET_NAME: !Sub WhitelistSet-IPV4-${ApplicationName}-${Environment}-${EndpointType}
+          IPSET_ID: !GetAtt WAFWhitelistSetV4.Id
+          SCOPE: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+      Code:
+        ZipFile: |
+          import boto3, json, urllib.request, os
+
+          def send_cfn_response(event, context, status, data, physical_id):
+              try:
+                  body = json.dumps({
+                      "Status": status,
+                      "Reason": f"See CloudWatch Logs: {context.log_stream_name}",
+                      "PhysicalResourceId": physical_id,
+                      "StackId": event.get('StackId'),
+                      "RequestId": event.get('RequestId'),
+                      "LogicalResourceId": event.get('LogicalResourceId'),
+                      "Data": data
+                  }).encode('utf-8')
+                  req = urllib.request.Request(event['ResponseURL'], data=body, method='PUT')
+                  urllib.request.urlopen(req)
+              except Exception as e:
+                  print(f"Failed to signal CloudFormation: {str(e)}")
+
+          def handler(event, context):
+              ssm = boto3.client('ssm')
+              waf = boto3.client('wafv2')
+
+              request_type = event.get('RequestType') # Create, Update, or Delete
+              pid = event.get('PhysicalResourceId', context.log_stream_name)
+              is_cfn = 'RequestType' in event
+
+              if request_type == 'Delete':
+                  print("CloudFormation Delete request received. Signaling success.")
+                  send_cfn_response(event, context, "SUCCESS", {}, pid)
+                  return
+
+              try:
+                  ssm_path = os.environ.get('SSM_PATH')
+                  ipset_name = os.environ.get('IPSET_NAME')
+                  ipset_id = os.environ.get('IPSET_ID')
+                  scope = os.environ.get('SCOPE')
+
+                  event_name = event.get('detail', {}).get('eventName', '')
+                  if event_name == "DeleteParameter":
+                      print(f"SSM Parameter {ssm_path} was deleted. Clearing WAF IPSet.")
+                      ips = [] 
+                  else:
+                      param = ssm.get_parameter(Name=ssm_path)
+                      ips = [ip.strip() for ip in param['Parameter']['Value'].split(',') if ip.strip()]
+
+                  current_state = waf.get_ip_set(Name=ipset_name, Scope=scope, Id=ipset_id)
+                  waf.update_ip_set(
+                      Name=ipset_name,
+                      Scope=scope,
+                      Id=ipset_id,
+                      LockToken=current_state['LockToken'],
+                      Description=current_state.get('IPSet', {}).get('Description', ''),
+                      Addresses=ips
+                  )
+                  print(f"Successfully synced {len(ips)} IPs to WAF.")
+
+                  if is_cfn:
+                      send_cfn_response(event, context, "SUCCESS", {"Message": "Synced"}, pid)
+
+              except Exception as e:
+                  print(f"Error: {str(e)}")
+                  if is_cfn:
+                      send_cfn_response(event, context, "FAILED", {"Error": str(e)}, pid)
+
+  WhitelistFunctionOutputs:
+    Type: Custom::IPListProvider
+    Condition: ConfigureWhitelist
+    Properties:
+      ServiceToken: !GetAtt WhitelistFunction.Arn
+      ServiceTimeout: 120
+      AddWhitelist: !Ref AddWhitelist 
+      SsmPath: !Ref WhitelistParameter
+      IpSetName: !Sub WhitelistSet-IPV4-${ApplicationName}-${Environment}-${EndpointType}
+      IpSetId: !GetAtt WAFWhitelistSetV4.Id
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ] 
+
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Condition: ConfigureWhitelist
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: SSMReadPolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: 
+                  - ssm:GetParameter
+                Resource: !Sub "arn:aws:ssm:*:${AWS::AccountId}:*"
+              - Effect: Allow
+                Action:
+                  - wafv2:GetIPSet
+                  - wafv2:UpdateIPSet
+                Resource: !Sub arn:aws:wafv2:*:${AWS::AccountId}:*
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: "arn:aws:logs:*:*:*"
+ 
+  WAFLogBucket:
+    Type: AWS::S3::Bucket
+    Condition: CreateLogBucket
+    Properties:
+      BucketName: !Sub 'aws-waf-logs-${ApplicationName}-${Environment}-${EndpointType}-${AWS::AccountId}-${AWS::Region}'
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+
+  WAFWhitelistSetV4:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Addresses: []
+      Description: Allow List for IPV4 addresses
+      IPAddressVersion: IPV4
+      Name: !Sub WhitelistSet-IPV4-${ApplicationName}-${Environment}-${EndpointType}
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+
+  WAFBlacklistSetV4:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Addresses: []
+      Description: Block Denied List for IPV4 addresses
+      IPAddressVersion: IPV4
+      Name: !Sub BlacklistSet-IPV4-${ApplicationName}-${Environment}-${EndpointType}
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+  WAFHttpFloodSetV4:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Addresses: []
+      Description: Block HTTP Flood IPV4 addresses
+      IPAddressVersion: IPV4
+      Name: !Sub HTTPFloodSet-IPV4-${ApplicationName}-${Environment}-${EndpointType}
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+  WAFScannersProbesSetV4:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Addresses: []
+      Description: Block Scanners/Probes IPV4 addresses
+      IPAddressVersion: IPV4
+      Name: !Sub ScannersProbesSe-IPV4-${ApplicationName}-${Environment}-${EndpointType}
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+  WAFReputationListsSetV4:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Addresses: []
+      Description: Block Reputation List IPV4 addresses
+      IPAddressVersion: IPV4
+      Name: !Sub IPReputationListsSet-IPV4-${ApplicationName}-${Environment}-${EndpointType}
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+  WAFBadBotSetV4:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Addresses: []
+      Description: Block Bad Bot IPV4 addresses
+      IPAddressVersion: IPV4
+      Name: !Sub IPBadBotSet-IPV4-${ApplicationName}-${Environment}-${EndpointType}
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+  WAFWhitelistSetV6:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Addresses: []
+      Description: Allow list for IPV6 addresses
+      IPAddressVersion: IPV6
+      Name: !Sub WhitelistSet-IPV6-${ApplicationName}-${Environment}-${EndpointType}
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+  WAFBlacklistSetV6:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Addresses: []
+      Description: Block Denied List for IPV6 addresses
+      IPAddressVersion: IPV6
+      Name: !Sub BlacklistSet-IPV6-${ApplicationName}-${Environment}-${EndpointType}
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+  WAFHttpFloodSetV6:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Addresses: []
+      Description: Block HTTP Flood IPV6 addresses
+      IPAddressVersion: IPV6
+      Name: !Sub HTTPFloodSet-IPV6-${ApplicationName}-${Environment}-${EndpointType}
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+  WAFScannersProbesSetV6:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Addresses: []
+      Description: Block Scanners/Probes IPV6 addresses
+      IPAddressVersion: IPV6
+      Name: !Sub ScannersProbesSet-IPV6-${ApplicationName}-${Environment}-${EndpointType}
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+  WAFReputationListsSetV6:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Addresses: []
+      Description: Block Reputation List IPV6 addresses
+      IPAddressVersion: IPV6
+      Name: !Sub IPReputationListsSet-IPV6-${ApplicationName}-${Environment}-${EndpointType}
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+  WAFBadBotSetV6:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Addresses: []
+      Description: Block Bad Bot IPV6 addresses
+      IPAddressVersion: IPV6
+      Name: !Sub IPBadBotSet-IPV6-${ApplicationName}-${Environment}-${EndpointType}
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+  
+  CFOriginSecret:
+    Type: 'AWS::SecretsManager::Secret'
+    Properties:
+      Name: !Sub '${ApplicationName}-${Environment}-origin-secret'
+      Description: Secret for CloudFront to ALB handshake
+      GenerateSecretString:
+        SecretStringTemplate: '{"HeaderValue": "placeholder"}'
+        GenerateStringKey: "HeaderValue"
+        PasswordLength: 32
+        ExcludeCharacters: '"@/\' 
+  
+  
+  WAFWebACL:
+    Type: AWS::WAFv2::WebACL
+    DependsOn: CFOriginSecret
+    Properties:
+      DefaultAction:
+        Block: {}
+      Description: Custom WAFWebACL
+      Name: !Sub ${ApplicationName}-${Environment}-${EndpointType}
+      CustomResponseBodies:
+        BlockPage1:
+          ContentType: TEXT_HTML
+          Content: |
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>403 Forbidden</title>
+                <style>
+                    :root { --bg: #f7fafc; --text: #4a5568; --border: #cbd5e0; }
+                    @media (prefers-color-scheme: dark) {
+                        :root { --bg: #1a202c; --text: #e2e8f0; --border: #4a5568; }
+                    }
+                    body { margin: 0; display: flex; align-items: center; justify-content: center; min-height: 100vh; background-color: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; line-height: 1.5; }
+                    .container { display: flex; align-items: center; max-width: 36rem; padding: 0 1.5rem; }
+                    h1 { font-size: 1.125rem; font-weight: 600; padding: 0 1rem 0 0; margin: 0; border-right: 1px solid var(--border); letter-spacing: 0.05em; }
+                    .message { padding-left: 1rem; font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.05em; }
+                </style>
+            </head>
+            <body>
+                <div class="container" role="main">
+                    <h1>403</h1>
+                    <div class="message">
+                        BLOCKPAGE MESSAGE.<br><br>
+                        BLOCKPAGE MESSAGE.<br><br>
+                        BLOCKPAGE MESSAGE.
+                    </div>
+                </div>
+            </body>
+      Rules:
+        - Action:
+            Allow: {}
+          Name: !Sub ${ApplicationName}-${Environment}-WhitelistRule
+          Priority: 0
+          Statement:
+            OrStatement:
+              Statements:
+                - IPSetReferenceStatement:
+                    Arn: !GetAtt WAFWhitelistSetV4.Arn
+                - IPSetReferenceStatement:
+                    Arn: !GetAtt WAFWhitelistSetV6.Arn
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: !Sub ${ApplicationName}-${Environment}-WhitelistRule
+            SampledRequestsEnabled: true
+        
+        - !If 
+            - CreateOnlyAllowCloudFront
+            - Action:
+                Block: 
+                  CustomResponse:
+                    ResponseCode: 403
+                    CustomResponseBodyKey: "BlockPage1"
+              Name: !Sub ${ApplicationName}-${Environment}-OnlyAllowCloudFront
+              Priority: 1 
+              VisibilityConfig:
+                SampledRequestsEnabled: true
+                CloudWatchMetricsEnabled: true
+                MetricName: !Sub ${ApplicationName}-${Environment}-CFOnly
+              Statement:
+                NotStatement:
+                  Statement:
+                    ByteMatchStatement:
+                      FieldToMatch:
+                        SingleHeader:
+                          Name: X-Origin-Verify 
+                      PositionalConstraint: EXACTLY
+                      SearchString: !Sub '{{resolve:secretsmanager:${ApplicationName}-${Environment}-origin-secret:SecretString:HeaderValue}}'
+                      TextTransformations:
+                        - Priority: 1
+                          Type: NONE
+            - !Ref "AWS::NoValue"
+        
+        - Action:
+            Block: 
+              CustomResponse:
+                ResponseCode: 403
+                CustomResponseBodyKey: "BlockPage1"
+          Name: !Sub ${ApplicationName}-${Environment}-BlacklistRule
+          Priority: 2
+          Statement:
+            OrStatement:
+              Statements:
+                - IPSetReferenceStatement:
+                    Arn: !GetAtt  WAFBlacklistSetV4.Arn
+                - IPSetReferenceStatement:
+                    Arn: !GetAtt  WAFBlacklistSetV4.Arn
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: !Sub ${ApplicationName}-${Environment}-BlacklistRule
+            SampledRequestsEnabled: true
+
+
+        - Name: AWSManagedRulesCommonRuleSet
+          Priority: 3
+          OverrideAction:
+            None: {}
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: MetricForAMRCRS
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesCommonRuleSet
+            
+
+        - !If
+          - CreateAWSManagedRulesAmazonIpReputationList
+          - Name: AWSManagedRulesAmazonIpReputationList
+            Priority: 4
+            OverrideAction:
+              None: {}
+            VisibilityConfig:
+              SampledRequestsEnabled: true
+              CloudWatchMetricsEnabled: true
+              MetricName: !Sub AMRIPR-${ApplicationName}-${Environment}
+            Statement:
+              ManagedRuleGroupStatement:
+                VendorName: AWS
+                Name: AWSManagedRulesAmazonIpReputationList
+          - !Ref "AWS::NoValue"
+        
+        - !If 
+            - CreateAWSManagedRulesAnonymousIpList
+            - Name: AWSManagedRulesAnonymousIpList
+              Priority: 5
+              OverrideAction:
+                None: {}
+              VisibilityConfig:
+                SampledRequestsEnabled: true
+                CloudWatchMetricsEnabled: true
+                MetricName: !Sub AMRAIP-Default-${ApplicationName}-${Environment}
+              Statement:
+                ManagedRuleGroupStatement:
+                  VendorName: AWS
+                  Name: AWSManagedRulesAnonymousIpList
+            - !Ref "AWS::NoValue"
+
+        - !If 
+            - CreateAWSManagedRulesSQLiRuleSet
+            - Name: AWSManagedRulesSQLiRuleSet
+              Priority: 6
+              OverrideAction:
+                None: {}
+              VisibilityConfig:
+                SampledRequestsEnabled: true
+                CloudWatchMetricsEnabled: true
+                MetricName: !Sub AMRSQL-Default-${ApplicationName}-${Environment}
+              Statement:
+                ManagedRuleGroupStatement:
+                  VendorName: AWS
+                  Name: AWSManagedRulesSQLiRuleSet
+            - !Ref "AWS::NoValue"
+
+        - !If
+            - CreateIPReputationListsRule
+            - Action:
+                Block: {}
+              Name: !Sub Default-${ApplicationName}-${Environment}-${EndpointType}-IPReputationListsRule
+              Priority: 7
+              VisibilityConfig:
+                SampledRequestsEnabled: true
+                CloudWatchMetricsEnabled: true
+                MetricName: !Sub Default-${ApplicationName}-${Environment}-IPReputationListsRule
+              Statement:
+                OrStatement:
+                  Statements:
+                    - IPSetReferenceStatement:
+                        Arn: !GetAtt WAFReputationListsSetV4.Arn
+                    - IPSetReferenceStatement:
+                        Arn: !GetAtt WAFReputationListsSetV6.Arn
+            - !Ref "AWS::NoValue"
+
+        - !If 
+            - CreateBadBotRule
+            - Action:
+                Block: {}
+              Name: !Sub Default-${ApplicationName}-${Environment}-BadBotRule
+              Priority: 8
+              VisibilityConfig:
+                SampledRequestsEnabled: true
+                CloudWatchMetricsEnabled: true
+                MetricName: !Sub Default-${ApplicationName}-${Environment}-BadBotRule
+              Statement:
+                OrStatement:
+                  Statements:
+                    - IPSetReferenceStatement:
+                        Arn: !GetAtt WAFBadBotSetV4.Arn
+                    - IPSetReferenceStatement:
+                        Arn: !GetAtt WAFBadBotSetV6.Arn
+            - !Ref "AWS::NoValue"
+
+        - !If 
+            - CreateSqlInjectionRule
+            - Action:
+                Block: {}
+              Name: !Sub Default-${ApplicationName}-${Environment}-SqlInjectionRule
+              Priority: 9
+              VisibilityConfig:
+                SampledRequestsEnabled: true
+                CloudWatchMetricsEnabled: true
+                MetricName: !Sub Default-${ApplicationName}-${Environment}-SqlInjectionRule
+              Statement:
+                OrStatement:
+                  Statements:
+                    - SqliMatchStatement:
+                        FieldToMatch:
+                          QueryString: {}
+                        TextTransformations:
+                          - Priority: 1
+                            Type: URL_DECODE
+                          - Priority: 2
+                            Type: HTML_ENTITY_DECODE
+                          - Priority: 3
+                            Type: LOWERCASE
+                        SensitivityLevel: HIGH
+                    - SqliMatchStatement:
+                        FieldToMatch:
+                          Body:
+                            OversizeHandling: CONTINUE
+                        TextTransformations:
+                          - Priority: 1
+                            Type: URL_DECODE
+                          - Priority: 2
+                            Type: HTML_ENTITY_DECODE
+                          - Priority: 3
+                            Type: LOWERCASE
+                        SensitivityLevel: HIGH
+                    - SqliMatchStatement:
+                        FieldToMatch:
+                          UriPath: {}
+                        TextTransformations:
+                          - Priority: 1
+                            Type: URL_DECODE
+                          - Priority: 2
+                            Type: HTML_ENTITY_DECODE
+                          - Priority: 3
+                            Type: LOWERCASE
+                        SensitivityLevel: HIGH
+            - !Ref "AWS::NoValue"
+        
+        - !If
+            - CreateXssRule
+            - Action:
+                Block: {}
+              Name: !Sub Default-${ApplicationName}-${Environment}-XssRule
+              Priority: 10
+              VisibilityConfig:
+                SampledRequestsEnabled: true
+                CloudWatchMetricsEnabled: true
+                MetricName: !Sub Default-${ApplicationName}-${Environment}-XssRule
+              Statement:
+                OrStatement:
+                  Statements:
+                    - XssMatchStatement:
+                        FieldToMatch:
+                          QueryString: {}
+                        TextTransformations:
+                          - Priority: 1
+                            Type: URL_DECODE
+                          - Priority: 2
+                            Type: HTML_ENTITY_DECODE
+                    - XssMatchStatement:
+                        FieldToMatch:
+                          Body:
+                            OversizeHandling: CONTINUE
+                        TextTransformations:
+                          - Priority: 1
+                            Type: URL_DECODE
+                          - Priority: 2
+                            Type: HTML_ENTITY_DECODE
+                    - XssMatchStatement:
+                        FieldToMatch:
+                          UriPath: {}
+                        TextTransformations:
+                          - Priority: 1
+                            Type: URL_DECODE
+                          - Priority: 2
+                            Type: HTML_ENTITY_DECODE
+                    - XssMatchStatement:
+                        FieldToMatch:
+                          SingleHeader:
+                            Name: cookie
+                        TextTransformations:
+                          - Priority: 1
+                            Type: URL_DECODE
+                          - Priority: 2
+                            Type: HTML_ENTITY_DECODE
+            - !Ref "AWS::NoValue"
+
+        - !If 
+            - CreateScannersAndProbesRule
+            - Action:
+                Block: {}
+              Name: !Sub Default-${ApplicationName}-${Environment}-ScannersAndProbesRule
+              Priority: 11
+              VisibilityConfig:
+                SampledRequestsEnabled: true
+                CloudWatchMetricsEnabled: true
+                MetricName: !Sub Default-${ApplicationName}-${Environment}-ScannersAndProbesRule
+              Statement:
+                OrStatement:
+                  Statements:
+                    - IPSetReferenceStatement:
+                        Arn: !GetAtt WAFScannersProbesSetV4.Arn
+                    - IPSetReferenceStatement:
+                        Arn: !GetAtt WAFScannersProbesSetV6.Arn
+            - !Ref "AWS::NoValue"
+
+        - !If 
+            - CreateHttpFloodRegularRule
+            - Action:
+                Block: {}
+              Name: !Sub Default-${ApplicationName}-${Environment}-HttpFloodRegularRule
+              Priority: 12
+              Statement:
+                OrStatement:
+                  Statements:
+                    - IPSetReferenceStatement:
+                        Arn: !GetAtt WAFHttpFloodSetV4.Arn
+                    - IPSetReferenceStatement:
+                        Arn: !GetAtt WAFHttpFloodSetV6.Arn
+              VisibilityConfig:
+                CloudWatchMetricsEnabled: true
+                MetricName: !Sub Default-${ApplicationName}-${Environment}-HttpFloodRegularRule
+                SampledRequestsEnabled: true
+            - !Ref "AWS::NoValue"
+
+        - !If
+            - CreateBadBotRuleFilter
+            - Action:
+                Block: {}
+              Name: !Sub Default-${ApplicationName}-${Environment}-BadBotRuleFilter
+              Priority: 13
+              VisibilityConfig:
+                SampledRequestsEnabled: true
+                CloudWatchMetricsEnabled: true
+                MetricName: !Sub Default-${ApplicationName}-${Environment}-BadBotRuleFilter
+              Statement:
+                OrStatement:
+                  Statements:
+                    - ByteMatchStatement:
+                        FieldToMatch:
+                          UriPath: {}
+                        PositionalConstraint: STARTS_WITH
+                        SearchString: /ProdStage
+                        TextTransformations:
+                          - Type: URL_DECODE
+                            Priority: 0
+                    - ByteMatchStatement:
+                        FieldToMatch:
+                          UriPath: {}
+                        PositionalConstraint: STARTS_WITH
+                        SearchString: /CFDeploymentStage
+                        TextTransformations:
+                          - Type: URL_DECODE
+                            Priority: 0
+              RuleLabels:
+                - Name: badbot
+            - !Ref "AWS::NoValue"
+      Scope: !If [ AlbEndpoint, "REGIONAL", "CLOUDFRONT" ]
+      VisibilityConfig:
+        CloudWatchMetricsEnabled: true
+        MetricName: !Sub Default-${ApplicationName}-${Environment}-WAFWebACL
+        SampledRequestsEnabled: true
+      Tags:
+        - Key: ApplicationName
+          Value: !Sub ${ApplicationName}
+        - Key: Environment
+          Value: !Sub ${Environment}
+  
+  WafLoggingConfiguration:
+      Type: AWS::WAFv2::LoggingConfiguration
+      Condition: EnableWAFLogging
+      Properties:
+        ResourceArn: !GetAtt WAFWebACL.Arn
+        LogDestinationConfigs:
+          - !If [CreateLogBucket, !GetAtt WAFLogBucket.Arn, !Ref CurrentLogBucket]
+
+  WhitelistUpdate:
+    Type: AWS::Events::Rule
+    Condition: ConfigureWhitelist
+    Properties:
+      Description: "Trigger Lambda when Whitelist SSM parameter changes"
+      State: "ENABLED"
+      EventPattern:
+        source:
+          - "aws.ssm"
+        detail-type:
+          - "AWS API Call via CloudTrail"
+        detail:
+          eventSource:
+            - "ssm.amazonaws.com"
+          eventName:
+            - "PutParameter"
+            - "DeleteParameter"
+          requestParameters:
+            name:
+              - !Ref WhitelistParameter 
+      Targets:
+        - Arn: !GetAtt WhitelistFunction.Arn
+          Id: "TargetWhitelistLambda"
+
+  PermissionForEventsToInvokeLambda:
+    Type: AWS::Lambda::Permission
+    Condition: ConfigureWhitelist
+    Properties:
+      FunctionName: !Ref WhitelistFunction
+      Action: "lambda:InvokeFunction"
+      Principal: "events.amazonaws.com"
+      SourceArn: !GetAtt WhitelistUpdate.Arn
+
+
+Outputs:
+  
+  WAFWebACL:
+    Value: !GetAtt WAFWebACL.Arn
+    Description: The ARN for the WAF
+  
+  CFOriginSecret:
+    Value: !Ref CFOriginSecret
+    Description: The secret for the origin header
+  
+  WAFLogBucket:
+    Condition: CreateLogBucket
+    Value: !Ref WAFLogBucket
+    Description: The bucket used for WAF logs

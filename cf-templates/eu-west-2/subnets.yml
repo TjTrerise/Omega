@@ -1,0 +1,806 @@
+
+AWSTemplateFormatVersion: 2010-09-09
+Description: Subnet template 2019-01-14
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Application name and environment type.
+        Parameters:
+          - ApplicationName
+          - Environment
+      - Label:
+          default: VPC configuration
+        Parameters:
+          - VPC
+          - PublicRouteTable
+          - PrivateRouteTableA
+          - PrivateRouteTableB
+          - VPCAcl
+      - Label:
+          default: Subnet configuration
+        Parameters:
+          - Subnet3
+          - PublicELB
+          - NATGatewayCreationA
+          - NATGatewayCreationB
+          - NATGatewayCreationC 
+
+    ParameterLabels:
+      ApplicationName:
+        default: "Application Name"
+      Environment:
+        default: "Deployment Environment"
+      PublicRouteTable:
+        default: "Public Route Table"
+      PrivateRouteTableA:
+        default: "Private Route Table A"
+      PrivateRouteTableB:
+        default: "Private Route Table B"
+      VPCAcl:
+        default: "VPC ACL"
+      Subnet3:
+        default: "Third Subnet"
+      PublicELB:
+        default: "Public ELB Subnets"
+      NATGatewayCreationA:
+        default: "NAT Gatway Ceation A"
+      NATGatewayCreationB:
+        default: "NAT Gatway Ceation B"
+      NATGatewayCreationC:
+        default: "NAT Gatway Ceation C"
+
+
+Mappings:
+  RegionToCidr:
+    eu-central-1:
+      CIDR: 10.16.0.0/16
+      AppSubnetA: 10.16.0.0/23
+      AppSubnetB: 10.16.2.0/23
+      AppSubnetC: 10.16.4.0/23
+      RDSSubnetA: 10.16.6.0/23
+      RDSSubnetB: 10.16.8.0/23
+      RDSSubnetC: 10.16.10.0/23
+      ELBSubnetA: 10.16.12.0/24
+      ELBSubnetB: 10.16.14.0/24
+      ELBSubnetC: 10.16.16.0/24
+      NATSubnetA: 10.16.18.0/24
+      NATSubnetB: 10.16.20.0/24
+      NATSubnetC: 10.16.22.0/24
+    eu-west-1:
+      CIDR: 10.32.0.0/16
+      AppSubnetA: 10.32.0.0/23
+      AppSubnetB: 10.32.2.0/23
+      AppSubnetC: 10.32.4.0/23
+      RDSSubnetA: 10.32.6.0/23
+      RDSSubnetB: 10.32.8.0/23
+      RDSSubnetC: 10.32.10.0/23
+      ELBSubnetA: 10.32.12.0/24
+      ELBSubnetB: 10.32.14.0/24
+      ELBSubnetC: 10.32.16.0/24
+      NATSubnetA: 10.32.18.0/24
+      NATSubnetB: 10.32.20.0/24
+      NATSubnetC: 10.32.22.0/24
+    eu-west-2:
+      CIDR: 10.48.0.0/16
+      AppSubnetA: 10.48.0.0/23
+      AppSubnetB: 10.48.2.0/23
+      AppSubnetC: 10.48.4.0/23
+      RDSSubnetA: 10.48.6.0/23
+      RDSSubnetB: 10.48.8.0/23
+      RDSSubnetC: 10.48.10.0/23
+      ELBSubnetA: 10.48.12.0/23
+      ELBSubnetB: 10.48.14.0/23
+      ELBSubnetC: 10.48.16.0/23
+      NATSubnetA: 10.48.18.0/24
+      NATSubnetB: 10.48.20.0/24
+      NATSubnetC: 10.48.22.0/24
+    
+    us-east-1:
+      CIDR: 10.64.0.0/16
+      AppSubnetA: 10.64.0.0/23
+      AppSubnetB: 10.64.2.0/23
+      AppSubnetC: 10.64.4.0/23
+      RDSSubnetA: 10.64.6.0/23
+      RDSSubnetB: 10.64.8.0/23
+      RDSSubnetC: 10.64.10.0/23
+      ELBSubnetA: 10.64.12.0/23
+      ELBSubnetB: 10.64.14.0/23
+      ELBSubnetC: 10.64.16.0/23
+      NATSubnetA: 10.64.18.0/24
+      NATSubnetB: 10.64.20.0/24
+      NATSubnetC: 10.64.22.0/24
+    us-west-1:
+      CIDR: 10.80.0.0/16
+      AppSubnetA: 10.80.0.0/23
+      AppSubnetB: 10.80.2.0/23
+      AppSubnetC: 10.80.4.0/23
+      RDSSubnetA: 10.80.6.0/23
+      RDSSubnetB: 10.80.8.0/23
+      RDSSubnetC: 10.80.10.0/23
+      ELBSubnetA: 10.80.12.0/24
+      ELBSubnetB: 10.80.14.0/24
+      ELBSubnetC: 10.80.16.0/24
+      NATSubnetA: 10.80.18.0/24
+      NATSubnetB: 10.80.20.0/24
+      NATSubnetC: 10.80.22.0/24
+
+    ap-northeast-1:
+      CIDR: 10.96.0.0/16
+      AppSubnetA: 10.96.0.0/23
+      AppSubnetB: 10.96.2.0/23
+      AppSubnetC: 10.96.4.0/23
+      RDSSubnetA: 10.96.6.0/23
+      RDSSubnetB: 10.96.8.0/23
+      RDSSubnetC: 10.96.10.0/23
+      ELBSubnetA: 10.96.12.0/24
+      ELBSubnetB: 10.96.14.0/24
+      ELBSubnetC: 10.96.16.0/24
+      NATSubnetA: 10.96.18.0/24
+      NATSubnetB: 10.96.20.0/24
+      NATSubnetC: 10.96.22.0/24
+    ap-southeast-1:
+      CIDR: 10.112.0.0/16
+      AppSubnetA: 10.112.0.0/23
+      AppSubnetB: 10.112.2.0/23
+      AppSubnetC: 10.112.4.0/23
+      RDSSubnetA: 10.112.6.0/23
+      RDSSubnetB: 10.112.8.0/23
+      RDSSubnetC: 10.112.10.0/23
+      ELBSubnetA: 10.112.12.0/24
+      ELBSubnetB: 10.112.14.0/24
+      ELBSubnetC: 10.112.16.0/24
+      NATSubnetA: 10.112.18.0/24
+      NATSubnetB: 10.112.20.0/24
+      NATSubnetC: 10.112.22.0/24
+
+Parameters:
+
+  VPC:
+    Description: Name of an existing VPC
+    Type: AWS::EC2::VPC::Id
+    ConstraintDescription: must be the name of an existing vpc
+    
+  Environment:
+    Description: The name of the environment
+    Type: String
+    AllowedValues:
+      - prod
+      - stage
+      - dev
+      - test
+    Default: dev
+ 
+  ApplicationName:
+    Description: The name of the application 
+    Type: String
+    AllowedPattern: '^[a-z0-9-]+$'
+    ConstraintDescription: "Application name is required and can only contain letters, numbers, and hyphens (no spaces)."
+
+  
+  PublicRouteTable:
+    Description: Name of an existing Public Route Table
+    Type: String
+    AllowedPattern: '^rtb-[a-z0-9]{8,17}$'
+    ConstraintDescription: Must be a valid Route Table ID starting with 'rtb-' followed by hexadecimal characters
+  
+  PrivateRouteTableA:
+    Description: Name of an existing Private Route Table
+    Type: String
+    AllowedPattern: '^rtb-[a-z0-9]{8,17}$'
+    ConstraintDescription: Must be a valid Route Table ID starting with 'rtb-' followed by hexadecimal characters
+
+  PrivateRouteTableB:
+    Description: Name of an existing Private Route Table
+    Type: String
+    AllowedPattern: '^rtb-[a-z0-9]{8,17}$'
+    ConstraintDescription: Must be a valid Route Table ID starting with 'rtb-' followed by hexadecimal characters
+
+  VPCAcl:
+    Description: The ACL for the VPC.
+    Type: String
+    AllowedPattern: '^acl-[a-z0-9]{8,17}$'
+    ConstraintDescription: Must be a valid Network ACL ID starting with 'acl-' followed by hexadecimal characters
+
+  Subnet3:
+    Description: Create a third subnet?
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+  
+  PublicELB:
+    Description: Do you want your load balancers to be in public subnets?
+    Type: String
+    AllowedValues:
+      - Yes
+      - No 
+    Default: Yes
+
+  NATGatewayCreationA:
+    Description: Do you want to create a NGW for NAT subnet A?
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+    
+  NATGatewayCreationB:
+    Description: Do you want to create a NGW for NAT subnet B?
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+
+  NATGatewayCreationC:
+    Description: Do you want to create a NGW for NAT subnet C?
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+
+Conditions:
+
+  CreateSubnet3: !Equals [!Ref Subnet3, true]
+  MakeELBPublic: !Equals [!Ref PublicELB, true]
+  CreateNATGatewayA: !Equals [!Ref NATGatewayCreationA, true]
+  CreateNATGatewayB: !Equals [!Ref NATGatewayCreationB, true]
+  CreateNATGatewayC: !Equals [!Ref NATGatewayCreationC, true]
+  NATGatewayCFailsafe: !And [!Condition CreateSubnet3, !Condition CreateNATGatewayC]
+
+Resources:
+
+  PrivateRouteTableC:
+    Condition: CreateSubnet3
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VPC
+      Tags:
+      - Key: Name
+        Value: !Sub 'PrivateRT-C-${ApplicationName}-${Environment}'
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: !Ref ApplicationName
+
+  NATGatewayA:
+    Type: AWS::EC2::NatGateway
+    Condition: CreateNATGatewayA
+    Properties:
+      AllocationId: !GetAtt NATEIPA.AllocationId
+      SubnetId: !Ref NATSubnetA
+      Tags:
+      - Key: Name
+        Value: !Sub "NGWA-${ApplicationName}-${Environment}"
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+  
+  NATEIPA:
+    Type: AWS::EC2::EIP
+    Condition: CreateNATGatewayA
+    Properties:
+      Domain: vpc
+      Tags:
+      - Key: Name
+        Value: !Sub "NATEIPA-${ApplicationName}-${Environment}"
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+
+  NATGatewayB:
+    Type: AWS::EC2::NatGateway
+    Condition: CreateNATGatewayB
+    Properties:
+      AllocationId: !GetAtt NATEIPB.AllocationId
+      SubnetId: !Ref NATSubnetB
+      Tags:
+      - Key: Name
+        Value: !Sub "NGWB-${ApplicationName}-${Environment}"
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+  
+  NATEIPB:
+    Type: AWS::EC2::EIP
+    Condition: CreateNATGatewayB
+    Properties:
+      Domain: vpc
+      Tags:
+      - Key: Name
+        Value: !Sub "NATEIPB-${ApplicationName}-${Environment}"
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+
+  NATGatewayC:
+    Type: AWS::EC2::NatGateway
+    Condition: NATGatewayCFailsafe
+    Properties:
+      AllocationId: !GetAtt NATEIPC.AllocationId
+      SubnetId: !Ref NATSubnetC
+      Tags:
+      - Key: Name
+        Value: !Sub "NGWC-${ApplicationName}-${Environment}"
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+  
+  NATEIPC:
+    Type: AWS::EC2::EIP
+    Condition: NATGatewayCFailsafe
+    Properties:
+      Domain: vpc
+      Tags:
+      - Key: Name
+        Value: !Sub "NATEIPC-${ApplicationName}-${Environment}"
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+
+  NATRouteA:
+    Type: AWS::EC2::Route
+    Condition: CreateNATGatewayA
+    Properties:
+      RouteTableId: !Ref PrivateRouteTableA
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NATGatewayA
+
+  NATRouteB:
+    Type: AWS::EC2::Route
+    Condition: CreateNATGatewayB
+    Properties:
+      RouteTableId: !Ref PrivateRouteTableB
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NATGatewayB
+
+  NATRouteC:
+    Type: AWS::EC2::Route
+    Condition: NATGatewayCFailsafe
+    Properties:
+      RouteTableId: !Ref PrivateRouteTableC
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NATGatewayC
+
+  AppSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      AvailabilityZone: !Select [ 0, !GetAZs "" ]
+      MapPublicIpOnLaunch: false
+      VpcId: !Ref VPC
+      CidrBlock: !FindInMap [RegionToCidr, !Ref "AWS::Region", AppSubnetA]
+      Tags:
+      - Key: Name
+        Value: !Sub
+        - "AppA-${ApplicationName}-${Environment}-${AZ}"
+        - AZ: !FindInMap [RegionToCidr, !Ref "AWS::Region", AppSubnetA]
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+  
+  AppSubnetARouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref AppSubnetA
+      RouteTableId: !Ref PrivateRouteTableA
+  
+  AppSubnetAVPCAclAssociation:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties:
+      SubnetId: !Ref AppSubnetA
+      NetworkAclId: !Ref VPCAcl
+  
+  AppSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      AvailabilityZone: !Select [ 1, !GetAZs "" ]
+      MapPublicIpOnLaunch: false
+      VpcId: !Ref VPC
+      CidrBlock: !FindInMap [RegionToCidr, !Ref "AWS::Region", AppSubnetB]
+      Tags:
+      - Key: Name
+        Value: !Sub
+        - "AppB-${ApplicationName}-${Environment}-${AZ}"
+        - AZ: !FindInMap [RegionToCidr, !Ref "AWS::Region", AppSubnetB]
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+
+  AppSubnetBRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref AppSubnetB
+      RouteTableId: !Ref PrivateRouteTableB
+  
+  AppSubnetBVPCAclAssociation:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties:
+      SubnetId: !Ref AppSubnetB
+      NetworkAclId: !Ref VPCAcl
+  
+  AppSubnetC:
+    Type: AWS::EC2::Subnet
+    Condition: CreateSubnet3
+    Properties:
+      AvailabilityZone: !Select [ 2, !GetAZs "" ]
+      MapPublicIpOnLaunch: false
+      VpcId: !Ref VPC
+      CidrBlock: !FindInMap [RegionToCidr, !Ref "AWS::Region", AppSubnetC]
+      Tags:
+      - Key: Name
+        Value: !Sub
+        - "AppC-${ApplicationName}-${Environment}-${AZ}"
+        - AZ: !FindInMap [RegionToCidr, !Ref "AWS::Region", AppSubnetC]
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName      
+
+  AppSubnetCRouteTableAssociation:
+    Condition: CreateSubnet3
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref AppSubnetC
+      RouteTableId: !Ref PrivateRouteTableC
+  
+  AppSubnetCVPCAclAssociation:
+    Condition: CreateSubnet3
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties:
+      SubnetId: !Ref AppSubnetC
+      NetworkAclId: !Ref VPCAcl
+
+  RDSSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      AvailabilityZone: !Select [ 0, !GetAZs "" ]
+      MapPublicIpOnLaunch: false
+      VpcId: !Ref VPC
+      CidrBlock: !FindInMap [RegionToCidr, !Ref "AWS::Region", RDSSubnetA]
+      Tags:
+      - Key: Name
+        Value: !Sub
+        - "RDSA-${ApplicationName}-${Environment}-${AZ}"
+        - AZ: !FindInMap [RegionToCidr, !Ref "AWS::Region", RDSSubnetA]
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+
+  RDSSubnetARouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref RDSSubnetA
+      RouteTableId: !Ref PrivateRouteTableA
+  
+  RDSSubnetAVPCAclAssociation:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties:
+      SubnetId: !Ref RDSSubnetA
+      NetworkAclId: !Ref VPCAcl
+  
+  RDSSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      AvailabilityZone: !Select [ 1, !GetAZs "" ]
+      MapPublicIpOnLaunch: false
+      VpcId: !Ref VPC
+      CidrBlock: !FindInMap [RegionToCidr, !Ref "AWS::Region", RDSSubnetB]
+      Tags:
+      - Key: Name
+        Value: !Sub
+        - "RDSB-${ApplicationName}-${Environment}-${AZ}"
+        - AZ: !FindInMap [RegionToCidr, !Ref "AWS::Region", RDSSubnetB]
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+
+  RDSSubnetBRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref RDSSubnetB
+      RouteTableId: !Ref PrivateRouteTableB
+  
+  RDSSubnetBVPCAclAssociation:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties:
+      SubnetId: !Ref RDSSubnetB
+      NetworkAclId: !Ref VPCAcl
+ 
+  RDSSubnetC:
+    Type: AWS::EC2::Subnet
+    Condition: CreateSubnet3
+    Properties:
+      AvailabilityZone: !Select [ 2, !GetAZs "" ]
+      MapPublicIpOnLaunch: false
+      VpcId: !Ref VPC
+      CidrBlock: !FindInMap [RegionToCidr, !Ref "AWS::Region", RDSSubnetC]
+      Tags:
+      - Key: Name
+        Value: !Sub
+        - "RDSC-${ApplicationName}-${Environment}-${AZ}"
+        - AZ: !FindInMap [RegionToCidr, !Ref "AWS::Region", RDSSubnetC]
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+
+  RDSSubnetCRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Condition: CreateSubnet3
+    Properties:
+      SubnetId: !Ref RDSSubnetC
+      RouteTableId: !Ref PrivateRouteTableC
+  
+  RDSSubnetCVPCAclAssociation:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Condition: CreateSubnet3
+    Properties:
+      SubnetId: !Ref RDSSubnetC
+      NetworkAclId: !Ref VPCAcl
+
+  RDSSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subnet group for RDS
+      SubnetIds:
+        - !Ref RDSSubnetA
+        - !Ref RDSSubnetB
+        - !If [CreateSubnet3, !Ref RDSSubnetC, !Ref 'AWS::NoValue']
+  
+  ELBSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      AvailabilityZone: !Select [ 0, !GetAZs "" ]
+      MapPublicIpOnLaunch: !If [MakeELBPublic, true, false] 
+      VpcId: !Ref VPC
+      CidrBlock: !FindInMap [RegionToCidr, !Ref "AWS::Region", ELBSubnetA]
+      Tags:
+      - Key: Name
+        Value: !Sub
+        - "ELBA-${ApplicationName}-${Environment}-${AZ}"
+        - AZ: !FindInMap [RegionToCidr, !Ref "AWS::Region", ELBSubnetA]
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+
+  ELBSubnetARouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref ELBSubnetA
+      RouteTableId: !If [MakeELBPublic, !Ref PublicRouteTable, !Ref PrivateRouteTableA] 
+  
+  ELBSubnetAVPCAclAssociation:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties:
+      SubnetId: !Ref ELBSubnetA
+      NetworkAclId: !Ref VPCAcl
+  
+  ELBSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      AvailabilityZone: !Select [ 1, !GetAZs "" ]
+      MapPublicIpOnLaunch:  !If [MakeELBPublic, true, false] 
+      VpcId: !Ref VPC
+      CidrBlock: !FindInMap [RegionToCidr, !Ref "AWS::Region", ELBSubnetB]
+      Tags:
+      - Key: Name
+        Value: !Sub
+        - "ELBB-${ApplicationName}-${Environment}-${AZ}"
+        - AZ: !FindInMap [RegionToCidr, !Ref "AWS::Region", ELBSubnetB]
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+
+  ELBSubnetBRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref ELBSubnetB
+      RouteTableId: !If [MakeELBPublic, !Ref PublicRouteTable, !Ref PrivateRouteTableB] 
+  
+  ELBSubnetBVPCAclAssociation:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties:
+      SubnetId: !Ref ELBSubnetB
+      NetworkAclId: !Ref VPCAcl
+  
+  ELBSubnetC:
+    Type: AWS::EC2::Subnet
+    Condition: CreateSubnet3
+    Properties:
+      AvailabilityZone: !Select [ 2, !GetAZs "" ]
+      MapPublicIpOnLaunch: !If [MakeELBPublic, true, false] 
+      VpcId: !Ref VPC
+      CidrBlock: !FindInMap [RegionToCidr, !Ref "AWS::Region", ELBSubnetC]
+      Tags:
+      - Key: Name
+        Value: !Sub
+        - "ELBC-${ApplicationName}-${Environment}-${AZ}"
+        - AZ: !FindInMap [RegionToCidr, !Ref "AWS::Region", ELBSubnetC]
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+
+  ELBSubnetCRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Condition: CreateSubnet3
+    Properties:
+      SubnetId: !Ref ELBSubnetC
+      RouteTableId: !If [MakeELBPublic, !Ref PublicRouteTable, !Ref PrivateRouteTableC] 
+  
+  ELBSubnetCVPCAclAssociation:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Condition: CreateSubnet3
+    Properties:
+      SubnetId: !Ref ELBSubnetC
+      NetworkAclId: !Ref VPCAcl
+
+  NATSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      AvailabilityZone: !Select [ 0, !GetAZs "" ]
+      MapPublicIpOnLaunch: true
+      VpcId: !Ref VPC
+      CidrBlock: !FindInMap [RegionToCidr, !Ref "AWS::Region", NATSubnetA]
+      Tags:
+      - Key: Name
+        Value: !Sub
+        - "NAT-${ApplicationName}-${Environment}-${AZ}"
+        - AZ: !FindInMap [RegionToCidr, !Ref "AWS::Region", NATSubnetA]
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+
+  NATSubnetARouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref NATSubnetA
+      RouteTableId: !Ref PublicRouteTable
+  
+  NATSubnetAAclAssociation:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties:
+      SubnetId: !Ref NATSubnetA
+      NetworkAclId: !Ref VPCAcl
+
+  NATSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      AvailabilityZone: !Select [ 1, !GetAZs "" ]
+      MapPublicIpOnLaunch: true
+      VpcId: !Ref VPC
+      CidrBlock: !FindInMap [RegionToCidr, !Ref "AWS::Region", NATSubnetB]
+      Tags:
+      - Key: Name
+        Value: !Sub
+        - "NAT-${ApplicationName}-${Environment}-${AZ}"
+        - AZ: !FindInMap [RegionToCidr, !Ref "AWS::Region", NATSubnetB]
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+
+  NATSubnetBRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref NATSubnetB
+      RouteTableId: !Ref PublicRouteTable
+  
+  NATSubnetBAclAssociation:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties:
+      SubnetId: !Ref NATSubnetB
+      NetworkAclId: !Ref VPCAcl
+
+  NATSubnetC:
+    Type: AWS::EC2::Subnet
+    Condition: CreateSubnet3
+    Properties:
+      AvailabilityZone: !Select [ 2, !GetAZs "" ]
+      MapPublicIpOnLaunch: true
+      VpcId: !Ref VPC
+      CidrBlock: !FindInMap [RegionToCidr, !Ref "AWS::Region", NATSubnetC]
+      Tags:
+      - Key: Name
+        Value: !Sub
+        - "NAT-${ApplicationName}-${Environment}-${AZ}"
+        - AZ: !FindInMap [RegionToCidr, !Ref "AWS::Region", NATSubnetC]
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: ApplicationName
+
+  NATSubnetCRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Condition: CreateSubnet3
+    Properties:
+      SubnetId: !Ref NATSubnetC
+      RouteTableId: !Ref PublicRouteTable
+  
+  NATSubnetCAclAssociation:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Condition: CreateSubnet3
+    Properties:
+      SubnetId: !Ref NATSubnetC
+      NetworkAclId: !Ref VPCAcl
+
+Outputs:
+
+  PrivateRouteTableC:
+    Condition: CreateSubnet3
+    Description: Private Route Table
+    Value: !Ref PrivateRouteTableC
+
+  AppSubnetA:
+    Description: App Subnet ID
+    Value: !Ref AppSubnetA
+  
+  AppSubnetB:
+    Description: App Subnet ID
+    Value: !Ref AppSubnetB
+  
+  AppSubnetC:
+    Condition: CreateSubnet3
+    Description: App Subnet ID
+    Value: !Ref AppSubnetC
+  
+  ELBSubnetA:
+    Description: ELB Subnet ID
+    Value: !Ref ELBSubnetA
+  
+  ELBSubnetB:
+    Description: ELB Subnet ID
+    Value: !Ref ELBSubnetB
+  
+  ELBSubnetC:
+    Condition: CreateSubnet3
+    Description: ELB Subnet ID
+    Value: !Ref ELBSubnetC
+  
+  RDSSubnetA:
+    Description: RDS Subnet ID
+    Value: !Ref RDSSubnetA
+  
+  RDSSubnetB:
+    Description: RDS Subnet ID
+    Value: !Ref RDSSubnetB
+  
+  RDSSubnetC:
+    Condition: CreateSubnet3
+    Description: RDS Subnet ID
+    Value: !Ref RDSSubnetC
+
+  RDSSubnetGroup:
+    Description: RDS Subnet Group
+    Value: !Ref RDSSubnetGroup
+
+  NATSubnetA:
+    Description: NAT Subnet ID
+    Value: !Ref NATSubnetA
+  
+  NATSubnetB:
+    Description: NAT Subnet ID
+    Value: !Ref NATSubnetB
+  
+  NATSubnetC:
+    Condition: CreateSubnet3
+    Description: RDS Subnet ID
+    Value: !Ref NATSubnetC
+  

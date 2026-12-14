@@ -1,0 +1,976 @@
+AWSTemplateFormatVersion: 2010-09-09
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Application name and environment type.
+        Parameters:
+          - ApplicationName
+          - Environment
+      - Label:
+          default: Repository configuration
+        Parameters:
+          - RepoName
+          - RepoBranch
+          - RepoOwner
+          - CodeStarConnection
+      - Label:
+          default: Pipeline Configuration
+        Parameters:
+          - PipelineName
+          - MultiRegion
+      - Label:
+          default: Domain information
+        Parameters:
+          - DomainName
+      - Label:
+          default: Artifact configuration
+        Parameters:
+          - MultiRegionKeyId
+          - PrimaryRegion
+          - PrimaryArtifactBucket
+          - SecondRegion
+          - SecondArtifactBucket
+          - ThirdRegion
+          - ThirdArtifactBucket
+          - FourthRegion
+          - FourthArtifactBucket
+          - FifthRegion
+          - FifthArtifactBucket
+          - SixthRegion
+          - SixthArtifactBucket
+  
+    ParameterLabels:
+      ApplicationName:
+        default: "Application Name"
+      Environment:
+        default: "Environment"
+      RepoOwner:
+        default: "Repository Owner"
+      RepoName:
+        default: "Repository Name"
+      RepoBranch:
+        default: "Repository Branch"
+      CodeStarConnection:
+        default: "CodeStar Connection" 
+      PipelineName:
+        default: "CodePipeline Name"
+      MultiRegion:
+        default: "Multi-Region"
+      PrimaryRegion:
+        default: "Primary Region"
+      SecondRegion:
+        default: "Secondary Region"
+      ThirdRegion:
+        default: "Third Region"
+      FourthRegion:
+        default: "Fourth Region"
+      FifthRegion:
+        default: "Fifth Region"
+      SixthRegion:
+        default: "Sixth Region"
+      MultiRegionKeyId:
+        default: "Multi-Region Key ID"
+      PrimaryArtifactBucket:
+        default: "Primary Artifact Bucket Name"
+      SecondArtifactBucket:
+        default: "Secondary Artifact Bucket Name"
+      ThirdArtifactBucket:
+        default: "Third Artifact Bucket Name"
+      FourthArtifactBucket:
+        default: "Fourth Artifact Bucket Name"
+      FifthArtifactBucket:
+        default: "Fifth Artifact Bucket Name"
+      SixthArtifactBucket:
+        default: "Sixth Artifact Bucket Name"
+      DomainName:
+        default: "Domain Name"
+
+Parameters:
+
+  Environment:
+    Description: The name of the environment
+    Type: String
+    AllowedValues:
+      - prod
+      - stage
+      - dev
+      - test
+    Default: dev
+
+  
+  ApplicationName:
+    Description: The name of the application 
+    Type: String
+    AllowedPattern: '^[a-z0-9-]+$'
+    ConstraintDescription: Application name is required and can only contain letters, numbers, and hyphens (no spaces).
+
+  RepoOwner:
+    Type: String
+    Description: The name of the owner of the repository.
+    MinLength: 1
+    ConstraintDescription: The repository owner cannot be blank. 
+  
+  CodeStarConnection:
+    Type: String
+    Description: The unique number at the end of the codestar connection. (e.g /<12345>)
+    NoEcho: True
+    MinLength: 1
+    ConstraintDescription: The CodeStar connection number can't be blank. 
+  
+  RepoName:
+    Type: String
+    Description: Git repository name. Cannot be blank.
+    MinLength: 1
+    ConstraintDescription: RepoOwner cannot be blank. C
+  
+  RepoBranch:
+    Type: String
+    Description: The branch of the repo to use.
+    Default: dev
+    MinLength: 1
+    ConstraintDescription: The repository branch cannot be blank. 
+ 
+  PipelineName:
+    Description: The name of the pipeline, the environment will be appended to the name. 
+    Type: String
+    MinLength: 1
+    ConstraintDescription: You must name the pipeline.
+
+  PipelineSNS:
+    Type: "AWS::SSM::Parameter::Value<String>"
+    Description: The parameter store value that stores the email address for SNS topics
+
+  MultiRegion:
+    Type: String
+    Description: Is the pipeline multi-region
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+
+  MultiRegionKeyId:
+    Type: String
+    Description: If you are creating a multi region deployment provide the customer managed key ID, otherwise leave blank. Both buckets must be encrypted with the same key (e.g /mrk-a682fc4733ad4232833f8fb689e30a9d).
+    Default: ""
+
+  PrimaryRegion:
+    Type: String
+    Description: Enter your primary region in here leave blank if not multi region. Must be the region you are launching the pipeline in.
+
+  PrimaryArtifactBucket:
+    Type: String
+    Description: If Single region provide a name for the bucket, if it is multi region, provide a created bucket and make sure it is in the same region.
+    AllowedPattern: '^([a-z0-9.-]+)?$'
+    MinLength: 1
+    ConstraintDescription: Must be a valid bucket name.
+
+  SecondRegion:
+    Type: String
+    Description: Enter an additional region in here leave blank if not multi region. Must have at least one additional region if multi-region.
+    Default: ""
+
+  SecondArtifactBucket:
+    Type: String
+    Description: Must be blank if not multi region or if you don't want to deploy here. The bucket must be in the same region as where you want to deploy.
+    AllowedPattern: '^([a-z0-9.-]+)?$'
+    Default: ""
+
+  ThirdRegion:
+    Type: String
+    Description: Enter an additional region in here. or leave blank if not multi region. Must have at least one additional region if multi-region.
+    Default: ""
+
+  ThirdArtifactBucket:
+    Type: String
+    Description: Must be blank if not multi region or if you don't want to deploy here. The bucket must be in the same region as where you want to deploy.
+    AllowedPattern: '^([a-z0-9.-]+)?$'
+    Default: ""
+
+  FourthRegion:
+    Type: String
+    Description: Enter an additional region in here. or leave blank if not multi region. Must have at least one additional region if multi-region.
+    Default: ""
+
+  FourthArtifactBucket:
+    Type: String
+    Description: Must be blank if not multi region or if you don't want to deploy here. The bucket must be in the same region as where you want to deploy.
+    AllowedPattern: '^([a-z0-9.-]+)?$'
+    Default: ""
+
+  FifthRegion:
+    Type: String
+    Description: Enter an additional region in here. or leave blank if not multi region. Must have at least one additional region if multi-region.
+    Default: ""
+  
+  FifthArtifactBucket:
+    Type: String
+    Description: Must be blank if not multi region or if you don't want to deploy here. The bucket must be in the same region as where you want to deploy.
+    AllowedPattern: '^([a-z0-9.-]+)?$'
+    Default: ""
+
+  SixthRegion:
+    Type: String
+    Description: If you are creating a sixth region enter the region here or leave blank. Must have at least one additional region if multi-region.
+    Default: ""
+
+  SixthArtifactBucket:
+    Type: String
+    Description: Must be blank if not multi region or if you don't want to deploy here. The bucket must be in the same region as where you want to deploy.
+    AllowedPattern: '^([a-z0-9.-]+)?$'
+    Default: ""
+
+  SecondaryBuildStage:
+    Type: String
+    Description: Creates a secondary build stage for uploading application related files, invalidating CloudFront distributions.
+    Default: No
+    AllowedValues:
+      - Yes
+      - No
+
+  DomainName:
+    Type: String
+    Description: The name of the domain used for the application
+
+Conditions:
+
+  NoConsent: !Equals [!Ref Environment, "dev"]
+  Consent: !Not [!Condition NoConsent]
+  MultiRegionProd: !And [!Condition Consent, !Condition IsMultiRegion]
+  NotMultiRegion: !Equals [!Ref MultiRegion, false]
+  IsMultiRegion: !Equals [!Ref MultiRegion, true]
+  SecondRegion: !Not [!Equals [!Ref SecondRegion, ""]]
+  CreateSecondRegion: !And [!Condition SecondRegion, !Condition IsMultiRegion]
+  ThirdRegion: !Not [!Equals [!Ref ThirdRegion, ""]]
+  CreateThirdRegion: !And [!Condition ThirdRegion, !Condition IsMultiRegion]
+  FourthRegion: !Not [!Equals [!Ref FourthRegion, ""]]
+  CreateFourthRegion: !And [!Condition FourthRegion, !Condition IsMultiRegion]
+  FifthRegion: !Not [!Equals [!Ref FifthRegion, ""]]
+  CreateFifthRegion: !And [!Condition FifthRegion, !Condition IsMultiRegion]
+  SixthRegion: !Not [!Equals [!Ref SixthRegion, ""]]
+  CreateSixthRegion: !And [!Condition SixthRegion, !Condition IsMultiRegion]
+  SecondProdRegion: !And [!Condition MultiRegionProd, !Condition CreateSecondRegion]
+  ThirdProdRegion: !And [!Condition MultiRegionProd, !Condition CreateThirdRegion]
+  FourthProdRegion: !And [!Condition MultiRegionProd, !Condition CreateFourthRegion]
+  FifthProdRegion: !And [!Condition MultiRegionProd, !Condition CreateFifthRegion]
+  SixthProdRegion: !And [!Condition MultiRegionProd, !Condition CreateSixthRegion]
+  CreateSecondaryBuildStage: !Equals [!Ref SecondaryBuildStage, true]
+
+Resources:
+
+  SNSTopic:
+    Condition: Consent
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "Pipeline-${ApplicationName}-${Environment}"
+      Subscription:
+        - Endpoint: !Ref PipelineSNS
+          Protocol: "email"
+      Tags:
+      - Key: Environment
+        Value: !Ref Environment
+      - Key: Application
+        Value: !Ref ApplicationName
+
+  SNSTopicPolicy:
+    Condition: Consent
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics:
+        - !Ref SNSTopic
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: "AllowCodePipelinePublish"
+            Effect: "Allow"
+            Principal:
+              Service: "codepipeline.amazonaws.com"
+            Action: "sns:Publish"
+            Resource: !Ref SNSTopic
+
+  PrimaryBuild:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      ServiceRole: !Ref CodeBuildServiceRole
+      Artifacts:
+        Type: CODEPIPELINE
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/amazonlinux-x86_64-standard:5.0
+        ImagePullCredentialsType: CODEBUILD
+        EnvironmentVariables:
+          - Name: Application
+            Value: !Ref ApplicationName
+          - Name: AccountId
+            Value: !Ref "AWS::AccountId"
+          - Name: Environment
+            Value: !Ref Environment
+          - Name: PrimaryBucket
+            Value: !Ref PrimaryArtifactBucket
+          - Name: PrimaryRegion
+            Value: !Ref AWS::Region
+          - Name: SecondBucket
+            Value: !Ref SecondArtifactBucket
+          - Name: SecondRegion
+            Value: !Ref SecondRegion
+          - Name: ThirdBucket
+            Value: !Ref ThirdArtifactBucket
+          - Name: ThirdRegion
+            Value: !Ref ThirdRegion
+          - Name: FourthBucket
+            Value: !Ref FourthArtifactBucket
+          - Name: FourthRegion
+            Value: !Ref FourthRegion
+          - Name: FifthBucket
+            Value: !Ref FifthArtifactBucket
+          - Name: FifthRegion
+            Value: !Ref FifthRegion
+          - Name: SixthBucket
+            Value: !Ref SixthArtifactBucket
+          - Name: SixthRegion
+            Value: !Ref SixthRegion
+          - Name: MultiRegion
+            Value: !Ref MultiRegion
+      Source:
+        BuildSpec: primary-buildspec.yml
+        Type: CODEPIPELINE
+      TimeoutInMinutes: 15
+      Name: !Sub ${ApplicationName}-primary-${Environment}-${PipelineName}
+
+  SecondaryBuild:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      ServiceRole: !Ref CodeBuildServiceRole
+      Artifacts:
+        Type: CODEPIPELINE
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/amazonlinux-x86_64-standard:5.0
+        ImagePullCredentialsType: CODEBUILD
+        EnvironmentVariables:
+          - Name: Application
+            Value: !Ref ApplicationName
+          - Name: AccountId
+            Value: !Ref "AWS::AccountId"
+          - Name: Environment
+            Value: !Ref Environment
+          - Name: PrimaryRegion
+            Value: !Ref AWS::Region
+          - Name: SecondRegion
+            Value: !Ref SecondRegion
+          - Name: ThirdRegion
+            Value: !Ref ThirdRegion
+          - Name: FourthRegion
+            Value: !Ref FourthRegion
+          - Name: FifthRegion
+            Value: !Ref FifthRegion
+          - Name: SixthRegion
+            Value: !Ref SixthRegion
+          - Name: MultiRegion
+            Value: !Ref MultiRegion
+          - Name: DomainName
+            Value: !Ref DomainName
+      Source:
+        BuildSpec: secondary-buildspec.yml
+        Type: CODEPIPELINE
+      TimeoutInMinutes: 15
+      Name: !Sub ${ApplicationName}-secondary-${Environment}-${PipelineName}
+
+  NotMultiRegionArtifactBucket:
+    Condition: NotMultiRegion
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref PrimaryArtifactBucket
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+
+  MainCodePipeline:
+      Type: AWS::CodePipeline::Pipeline
+      Properties:
+        RoleArn: !GetAtt CodePipelineServiceRole.Arn
+        Name: !Sub ${ApplicationName}-${Environment}-${PipelineName}-Deployment
+        PipelineType: V2
+        # Ignore changes to the pipeline definitions; those are handled by the pipeline builder
+        # (codepipeline.yml, pipeline-params) or deployed by hand (pipeline-builder.yml, pipeline-supplies.yml).
+        Triggers:
+          - ProviderType: CodeStarSourceConnection
+            GitConfiguration:
+              SourceActionName: SourceAction
+              Push:
+                - Branches:
+                    Includes:
+                      - !Ref RepoBranch
+                  FilePaths:
+                    Includes:
+                      - "**"
+                    Excludes:
+                      - codepipeline.yml
+                      - pipeline-params/**
+                      - pipeline-builder.yml
+                      - pipeline-supplies.yml
+        # Single region uses ArtifactStore; ArtifactStores is only for cross-region pipelines.
+        ArtifactStore: !If
+          - NotMultiRegion
+          - Location: !Ref NotMultiRegionArtifactBucket
+            Type: S3
+          - !Ref "AWS::NoValue"
+        ArtifactStores: !If
+          - IsMultiRegion
+          - - Region: !Ref "AWS::Region"
+              ArtifactStore:
+                Location: !Ref PrimaryArtifactBucket
+                Type: S3
+                EncryptionKey:
+                  Id: !Sub "arn:aws:kms:${PrimaryRegion}:${AWS::AccountId}:key/${MultiRegionKeyId}"
+                  Type: KMS
+            - !If
+              - CreateSecondRegion
+              - Region: !Ref SecondRegion
+                ArtifactStore:
+                  Location: !Ref SecondArtifactBucket
+                  Type: S3
+                  EncryptionKey:
+                    Id: !Sub "arn:aws:kms:${SecondRegion}:${AWS::AccountId}:key/${MultiRegionKeyId}"
+                    Type: KMS
+              - !Ref "AWS::NoValue"
+            - !If
+              - CreateThirdRegion
+              - Region: !Ref ThirdRegion
+                ArtifactStore:
+                  Location: !Ref ThirdArtifactBucket
+                  Type: S3
+                  EncryptionKey:
+                    Id: !Sub "arn:aws:kms:${ThirdRegion}:${AWS::AccountId}:key/${MultiRegionKeyId}"
+                    Type: KMS
+              - !Ref "AWS::NoValue"
+            - !If
+              - CreateFourthRegion
+              - Region: !Ref FourthRegion
+                ArtifactStore:
+                  Location: !Ref FourthArtifactBucket
+                  Type: S3
+                  EncryptionKey:
+                    Id: !Sub "arn:aws:kms:${FourthRegion}:${AWS::AccountId}:key/${MultiRegionKeyId}"
+                    Type: KMS
+              - !Ref "AWS::NoValue"
+            - !If
+              - CreateFifthRegion
+              - Region: !Ref FifthRegion
+                ArtifactStore:
+                  Location: !Ref FifthArtifactBucket
+                  Type: S3
+                  EncryptionKey:
+                    Id: !Sub "arn:aws:kms:${FifthRegion}:${AWS::AccountId}:key/${MultiRegionKeyId}"
+                    Type: KMS
+              - !Ref "AWS::NoValue"
+            - !If
+              - CreateSixthRegion
+              - Region: !Ref SixthRegion
+                ArtifactStore:
+                  Location: !Ref SixthArtifactBucket
+                  Type: S3
+                  EncryptionKey:
+                    Id: !Sub "arn:aws:kms:${SixthRegion}:${AWS::AccountId}:key/${MultiRegionKeyId}"
+                    Type: KMS
+              - !Ref "AWS::NoValue"
+          - !Ref "AWS::NoValue"
+
+        Stages:
+          - Name: Source
+            Actions:
+              - Name: SourceAction
+                ActionTypeId:
+                  Version: '1'
+                  Owner: AWS
+                  Category: Source
+                  Provider: CodeStarSourceConnection
+                OutputArtifacts:
+                  - Name: SourceArtifact
+                Configuration:
+                  ConnectionArn: !Sub "arn:aws:codeconnections:${AWS::Region}:${AWS::AccountId}:connection/${CodeStarConnection}"
+                  FullRepositoryId: !Sub ${RepoOwner}/${RepoName}
+                  BranchName: !Ref RepoBranch
+                  OutputArtifactFormat: "CODE_ZIP"
+                RunOrder: 1
+          - Name: FirstBuildStage
+            Actions:
+              - Name: BuildAction
+                ActionTypeId:
+                  Category: Build
+                  Owner: AWS
+                  Version: '1'
+                  Provider: CodeBuild
+                InputArtifacts:
+                  - Name: SourceArtifact
+                OutputArtifacts:
+                  - Name: PrimaryBuildArtifact
+                Configuration:
+                  ProjectName: !Ref PrimaryBuild
+                RunOrder: 1
+          
+          - Name: Deployment
+            Actions:
+              - Name: !Sub ${PrimaryRegion}-ChangeSet
+                Region: !If [IsMultiRegion, !Ref PrimaryRegion, !Ref "AWS::NoValue"]
+                InputArtifacts:
+                  - Name: PrimaryBuildArtifact
+                ActionTypeId:
+                  Category: Deploy
+                  Owner: AWS
+                  Provider: CloudFormation
+                  Version: "1"
+                Configuration:
+                  ActionMode: !If [NoConsent, CREATE_UPDATE, CHANGE_SET_REPLACE]
+                  RoleArn: !GetAtt 'CFNRole.Arn'
+                  StackName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${PrimaryRegion}
+                  ChangeSetName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${PrimaryRegion}
+                  TemplatePath: 'PrimaryBuildArtifact::primary-packaged-master.yml'
+                  TemplateConfiguration: !If [IsMultiRegion, !Sub 'PrimaryBuildArtifact::params/${PrimaryRegion}/${Environment}.json', !Sub 'PrimaryBuildArtifact::params/${AWS::Region}/${Environment}.json']
+                  Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND
+                RunOrder: 1
+    
+              - !If 
+                - CreateSecondRegion
+                - Name: !Sub ${SecondRegion}-ChangeSet
+                  Region: !Ref SecondRegion
+                  InputArtifacts:
+                    - Name: PrimaryBuildArtifact
+                  ActionTypeId:
+                    Category: Deploy
+                    Owner: AWS
+                    Provider: CloudFormation
+                    Version: "1"
+                  Configuration:
+                    ActionMode: !If [NoConsent, CREATE_UPDATE, CHANGE_SET_REPLACE]
+                    RoleArn: !GetAtt 'CFNRole.Arn'
+                    StackName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${SecondRegion}
+                    ChangeSetName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${SecondRegion}
+                    TemplatePath: 'PrimaryBuildArtifact::second-packaged-master.yml'
+                    TemplateConfiguration: !Sub 'PrimaryBuildArtifact::params/${SecondRegion}/${Environment}.json'
+                    Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND
+                  RunOrder: 1
+                - !Ref "AWS::NoValue" 
+              
+              - !If 
+                - CreateThirdRegion
+                - Name: !Sub ${ThirdRegion}-ChangeSet
+                  Region: !Ref ThirdRegion
+                  InputArtifacts:
+                    - Name: PrimaryBuildArtifact
+                  ActionTypeId:
+                    Category: Deploy
+                    Owner: AWS
+                    Provider: CloudFormation
+                    Version: "1"
+                  Configuration:
+                    ActionMode: !If [NoConsent, CREATE_UPDATE, CHANGE_SET_REPLACE]
+                    RoleArn: !GetAtt 'CFNRole.Arn'
+                    StackName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${ThirdRegion}
+                    ChangeSetName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${ThirdRegion}
+                    TemplatePath: 'PrimaryBuildArtifact::third-packaged-master.yml'
+                    TemplateConfiguration: !Sub 'PrimaryBuildArtifact::params/${ThirdRegion}/${Environment}.json'
+                    Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND
+                  RunOrder: 1
+                - !Ref "AWS::NoValue" 
+    
+              - !If
+                - CreateFourthRegion
+                - Name: !Sub ${FourthRegion}-ChangeSet
+                  Region: !Ref FourthRegion
+                  InputArtifacts:
+                    - Name: PrimaryBuildArtifact
+                  ActionTypeId:
+                    Category: Deploy
+                    Owner: AWS
+                    Provider: CloudFormation
+                    Version: "1"
+                  Configuration:
+                    ActionMode: !If [NoConsent, CREATE_UPDATE, CHANGE_SET_REPLACE]
+                    RoleArn: !GetAtt 'CFNRole.Arn'
+                    StackName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${FourthRegion}
+                    ChangeSetName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${FourthRegion}
+                    TemplatePath: 'PrimaryBuildArtifact::fourth-packaged-master.yml'
+                    TemplateConfiguration: !Sub 'PrimaryBuildArtifact::params/${FourthRegion}/${Environment}.json'
+                    Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND
+                  RunOrder: 1
+                - !Ref "AWS::NoValue"
+    
+              - !If
+                - CreateFifthRegion            
+                - Name: !Sub ${FifthRegion}-ChangeSet
+                  Region: !Ref FifthRegion
+                  InputArtifacts:
+                    - Name: PrimaryBuildArtifact
+                  ActionTypeId:
+                    Category: Deploy
+                    Owner: AWS
+                    Provider: CloudFormation
+                    Version: "1"
+                  Configuration:
+                    ActionMode: !If [NoConsent, CREATE_UPDATE, CHANGE_SET_REPLACE]
+                    RoleArn: !GetAtt 'CFNRole.Arn'
+                    StackName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${FifthRegion}
+                    ChangeSetName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${FifthRegion}
+                    TemplatePath: 'PrimaryBuildArtifact::fifth-packaged-master.yml'
+                    TemplateConfiguration: !Sub 'PrimaryBuildArtifact::params/${FifthRegion}/${Environment}.json'
+                    Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND
+                  RunOrder: 1
+                - !Ref "AWS::NoValue"
+    
+              - !If
+                - CreateSixthRegion
+                - Name: !Sub ${SixthRegion}-ChangeSet
+                  Region: !Ref SixthRegion
+                  InputArtifacts:
+                    - Name: PrimaryBuildArtifact
+                  ActionTypeId:
+                    Category: Deploy
+                    Owner: AWS
+                    Provider: CloudFormation
+                    Version: "1"
+                  Configuration:
+                    ActionMode: !If [NoConsent, CREATE_UPDATE, CHANGE_SET_REPLACE]
+                    RoleArn: !GetAtt 'CFNRole.Arn'
+                    StackName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${SixthRegion}
+                    ChangeSetName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${SixthRegion}
+                    TemplatePath: 'PrimaryBuildArtifact::sixth-packaged-master.yml'
+                    TemplateConfiguration: !Sub 'PrimaryBuildArtifact::params/${SixthRegion}/${Environment}.json'
+                    Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND
+                  RunOrder: 1
+                - !Ref "AWS::NoValue"
+
+          - !If
+            - Consent
+            - Name: ApprovalStage
+              Actions:
+                - Name: ApproveChanges
+                  ActionTypeId:
+                    Category: Approval
+                    Owner: AWS
+                    Version: '1'
+                    Provider: Manual
+                  Configuration:
+                    NotificationArn: !Ref SNSTopic
+                    CustomData: !Sub "${ApplicationName} Production deploy request"
+                  RunOrder: 1
+            - !Ref "AWS::NoValue"
+
+          - !If
+            - Consent
+            - Name: ExecuteChangeSet
+              Actions:
+                - Name: !Sub Execute-${PrimaryRegion}-ChangeSet
+                  InputArtifacts:
+                    - Name: PrimaryBuildArtifact
+                  ActionTypeId: 
+                    Category: Deploy
+                    Owner: AWS
+                    Provider: CloudFormation
+                    Version: "1"
+                  Configuration:
+                    ActionMode: CHANGE_SET_EXECUTE
+                    RoleArn: !GetAtt 'CFNRole.Arn'
+                    StackName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${PrimaryRegion}
+                    ChangeSetName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${PrimaryRegion}
+                    TemplatePath: 'PrimaryBuildArtifact::primary-packaged-master.yml'
+                    TemplateConfiguration: !If [IsMultiRegion, !Sub 'PrimaryBuildArtifact::params/${Environment}.json', !Sub 'PrimaryBuildArtifact::params/${PrimaryRegion}/${Environment}.json']
+                    Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND
+                  RunOrder: 1 
+                - !If
+                  - SecondProdRegion
+                  - Name: !Sub Execute-${SecondRegion}-ChangeSet
+                    Region: !Ref SecondRegion
+                    InputArtifacts:
+                      - Name: PrimaryBuildArtifact
+                    ActionTypeId:
+                      Category: Deploy
+                      Owner: AWS
+                      Provider: CloudFormation
+                      Version: "1"
+                    Configuration:
+                      ActionMode: CHANGE_SET_EXECUTE
+                      RoleArn: !GetAtt 'CFNRole.Arn'
+                      StackName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${SecondRegion}
+                      ChangeSetName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${SecondRegion}
+                      TemplatePath: 'PrimaryBuildArtifact::second-packaged-master.yml'
+                      TemplateConfiguration: !Sub 'PrimaryBuildArtifact::params/${SecondRegion}/${Environment}.json'
+                      Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND
+                    RunOrder: 1
+                  - !Ref "AWS::NoValue"
+          
+                - !If
+                  - ThirdProdRegion       
+                  - Name: !Sub Execute-${ThirdRegion}-ChangeSet
+                    Region: !Ref ThirdRegion
+                    InputArtifacts:
+                      - Name: PrimaryBuildArtifact
+                    ActionTypeId:
+                      Category: Deploy
+                      Owner: AWS
+                      Provider: CloudFormation
+                      Version: "1"
+                    Configuration:
+                      ActionMode: CHANGE_SET_EXECUTE
+                      RoleArn: !GetAtt 'CFNRole.Arn'
+                      StackName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${ThirdRegion}
+                      ChangeSetName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${ThirdRegion}
+                      TemplatePath: 'PrimaryBuildArtifact::third-packaged-master.yml'
+                      TemplateConfiguration: !Sub 'PrimaryBuildArtifact::params/${ThirdRegion}/${Environment}.json'
+                      Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND
+                    RunOrder: 1
+                  - !Ref "AWS::NoValue"
+                - !If
+                  - FourthProdRegion        
+                  - Name: !Sub Execute-${FourthRegion}-ChangeSet
+                    Region: !Ref FourthRegion
+                    InputArtifacts:
+                      - Name: PrimaryBuildArtifact
+                    ActionTypeId:
+                      Category: Deploy
+                      Owner: AWS
+                      Provider: CloudFormation
+                      Version: "1"
+                    Configuration:
+                      ActionMode: CHANGE_SET_EXECUTE
+                      RoleArn: !GetAtt 'CFNRole.Arn'
+                      StackName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${FourthRegion}
+                      ChangeSetName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${FourthRegion}
+                      TemplatePath: 'PrimaryBuildArtifact::fourth-packaged-master.yml'
+                      TemplateConfiguration: !Sub 'PrimaryBuildArtifact::params/${FourthRegion}/${Environment}.json'
+                      Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND
+                    RunOrder: 1
+                  - !Ref AWS::NoValue
+         
+                - !If
+                  - FifthProdRegion
+                  -  Name: !Sub Execute-${FifthRegion}-ChangeSet
+                     Region: !Ref FifthRegion
+                     InputArtifacts:
+                       - Name: PrimaryBuildArtifact
+                     ActionTypeId:
+                       Category: Deploy
+                       Owner: AWS
+                       Provider: CloudFormation
+                       Version: "1"
+                     Configuration:
+                       ActionMode: CHANGE_SET_EXECUTE
+                       RoleArn: !GetAtt 'CFNRole.Arn'
+                       StackName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${FifthRegion}
+                       TemplatePath: 'PrimaryBuildArtifact::fifth-packaged-master.yml'
+                       TemplateConfiguration: !Sub 'PrimaryBuildArtifact::params/${FifthRegion}/${Environment}.json'
+                       ChangeSetName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${FifthRegion}
+                       Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND                    
+                     RunOrder: 1
+                  - !Ref "AWS::NoValue"
+                - !If
+                  - SixthProdRegion            
+                  - Name: !Sub Execute-${SixthRegion}-ChangeSet
+                    Region: !Ref SixthRegion
+                    InputArtifacts:
+                      - Name: PrimaryBuildArtifact
+                    ActionTypeId:
+                      Category: Deploy
+                      Owner: AWS
+                      Provider: CloudFormation
+                      Version: "1"
+                    Configuration:
+                      ActionMode: CHANGE_SET_EXECUTE
+                      RoleArn: !GetAtt 'CFNRole.Arn'
+                      StackName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${SixthRegion}
+                      TemplatePath: 'PrimaryBuildArtifact::sixth-packaged-master.yml'
+                      TemplateConfiguration: !Sub 'PrimaryBuildArtifact::params/${SixthRegion}/${Environment}.json'
+                      ChangeSetName: !Sub ${ApplicationName}-${Environment}-${PipelineName}-${SixthRegion}
+                      Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND
+                    RunOrder: 1
+                  - !Ref "AWS::NoValue"
+            - !Ref "AWS::NoValue"
+          - !If
+            - CreateSecondaryBuildStage
+            - Name: SecondBuildStage
+              Actions:
+                - Name: BuildAction
+                  ActionTypeId:
+                    Category: Build
+                    Owner: AWS
+                    Version: '1'
+                    Provider: CodeBuild
+                  InputArtifacts:
+                    - Name: SourceArtifact
+                  OutputArtifacts:
+                    - Name: SecondaryBuildArtifact
+                  Configuration:
+                    ProjectName: !Ref SecondaryBuild
+                  RunOrder: 1
+            - !Ref "AWS::NoValue"
+  
+  CodePipelineServiceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - Action:
+              - sts:AssumeRole
+            Effect: Allow
+            Principal:
+              Service:
+                - codepipeline.amazonaws.com
+        Version: '2012-10-17'
+      Path: /
+      Policies:
+        - PolicyName: !Sub "CodePipeline-${ApplicationName}-${Environment}"
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Action:
+                  - s3:*
+                  - cloudformation:*
+                  - iam:*
+                  - sns:*
+                  - lambda:*
+                  - kms:*
+                  - codestar-connections:*
+                  - ec2:*
+                  - ecr:*
+                  - logs:*
+                  - cloudwatch:*
+                  - events:*
+                  - ssm:*
+                  - codebuild:*
+                  - codepipeline:*
+                  - codestar-notifications:*
+                  - ssm:*
+                  - secretsmanager:*
+                Effect: Allow
+                Resource: '*'
+
+
+  CodeBuildServiceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Path: /
+      AssumeRolePolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - codebuild.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      Policies:
+        - PolicyName: !Sub "CodeBuild-${ApplicationName}-${Environment}"
+          PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              - Resource: "*"
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+              - Resource: "*"
+                Effect: Allow
+                Action:
+                  - ssm:GetParameters
+                  - ssm:GetParameter
+                  - ssm:GetParametersByPath
+              - Resource: "*"
+                Effect: Allow
+                Action: 
+                  - kms:Decrypt
+                  - kms:DescribeKey
+                  - kms:GenerateDataKey*
+              - Sid: ArtifactBucketAccess
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:GetObjectVersion
+                  - s3:List*
+                Resource:
+                  - !Sub "arn:aws:s3:::${PrimaryArtifactBucket}"
+                  - !Sub "arn:aws:s3:::${PrimaryArtifactBucket}/*"
+                  - !If [CreateSecondRegion, !Sub "arn:aws:s3:::${SecondArtifactBucket}", !Ref "AWS::NoValue"]
+                  - !If [CreateSecondRegion, !Sub "arn:aws:s3:::${SecondArtifactBucket}/*", !Ref "AWS::NoValue"]
+                  - !If [CreateThirdRegion, !Sub "arn:aws:s3:::${ThirdArtifactBucket}", !Ref "AWS::NoValue"]
+                  - !If [CreateThirdRegion, !Sub "arn:aws:s3:::${ThirdArtifactBucket}/*", !Ref "AWS::NoValue"]
+                  - !If [CreateFourthRegion, !Sub "arn:aws:s3:::${FourthArtifactBucket}", !Ref "AWS::NoValue"]
+                  - !If [CreateFourthRegion, !Sub "arn:aws:s3:::${FourthArtifactBucket}/*", !Ref "AWS::NoValue"]
+                  - !If [CreateFifthRegion, !Sub "arn:aws:s3:::${FifthArtifactBucket}", !Ref "AWS::NoValue"]
+                  - !If [CreateFifthRegion, !Sub "arn:aws:s3:::${FifthArtifactBucket}/*", !Ref "AWS::NoValue"]
+                  - !If [CreateSixthRegion, !Sub "arn:aws:s3:::${SixthArtifactBucket}", !Ref "AWS::NoValue"]
+                  - !If [CreateSixthRegion, !Sub "arn:aws:s3:::${SixthArtifactBucket}/*", !Ref "AWS::NoValue"]
+              - Sid: WebsiteDeploymentPermissions
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                  - s3:GetBucketLocation
+                  - s3:PutObject
+                  - s3:GetObject
+                  - s3:DeleteObject
+                  - s3:PutObjectACL
+                Resource:
+                  - !Sub "arn:aws:s3:::${ApplicationName}-${Environment}-website-${AWS::AccountId}-*"
+                  - !Sub "arn:aws:s3:::${ApplicationName}-${Environment}-website-${AWS::AccountId}-*/*"
+              - Sid: CloudFrontInvalidation
+                Effect: Allow
+                Action:
+                  - cloudfront:ListDistributions
+                  - cloudfront:CreateInvalidation
+                Resource: "*"
+
+
+  CFNRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - Action:
+              - sts:AssumeRole
+            Effect: Allow
+            Principal:
+              Service:
+                - cloudformation.amazonaws.com
+        Version: '2012-10-17'
+      Path: /
+      Policies:
+        - PolicyName: !Sub "CFNPipeline-${ApplicationName}-${Environment}"
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Action:
+                  - cloudformation:*
+                  - s3:*
+                  - ec2:*
+                  - lambda:*
+                  - ssm:*
+                  - iam:*
+                  - inspector:*
+                  - sns:*
+                  - codebuild:*
+                  - codepipeline:*
+                  - events:*
+                  - imagebuilder:*
+                  - elasticloadbalancing:*
+                  - cloudwatch:*
+                  - autoscaling:*
+                  - kms:*
+                  - codestar-notifications:*
+                  - ecr:*
+                  - ecs:*
+                  - secretsmanager:*
+                  - rds:*
+                  - application-autoscaling:*
+                  - logs:*
+                  - cloudfront:*
+                  - route53:*
+                Effect: Allow
+                Resource: '*'

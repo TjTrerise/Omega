@@ -1,0 +1,17 @@
+{
+  "Parameters": {
+  "ApplicationName": "omega",
+  "RepoName": "Omega",
+  "RepoBranch": "main",
+  "RepoOwner": "TjTrerise",
+  "Environment": "prod",
+  "PipelineSNS": "/omega/prod/emails",
+  "CodeStarConnection": "cb3506f8-cd79-43c7-9f32-3e2d866f97ec",
+  "PipelineName": "MasterPipeline",
+  "MultiRegion": "false",
+  "PrimaryRegion": "eu-west-2",
+  "PrimaryArtifactBucket": "omega-prod-pipeline-artifacts-856191760079-eu-west-2",
+  "SecondaryBuildStage": "true",
+  "DomainName": "tjtrerise.com"
+  }
+}

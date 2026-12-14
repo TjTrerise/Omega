@@ -1,0 +1,219 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: CloudFront Distribution for Portfolio
+
+Parameters:
+
+  Environment:
+    Description: The name of the environment
+    Type: String
+    AllowedValues:
+      - prod
+      - stage
+      - dev
+      - test
+    Default: dev
+
+  ApplicationName:
+    Description: The name of the application 
+    Type: String
+    Default: omega
+    AllowedPattern: '^[a-z0-9\-]+$'
+    ConstraintDescription: Application name is required and can only contain letters, numbers, and hyphens (no spaces).
+
+  DomainName:
+    Type: String
+    Description: The name of the domain used for the application
+  
+  DevDomainNames:
+    Description: The domain names for the CloudFront distribution
+    Type: CommaDelimitedList
+
+  ProdDomainNames:
+    Description: The domain names of the prod environment
+    Type: CommaDelimitedList
+
+  CFSSLCertificate:
+    Type: String
+    Description: ARN for the SSL certificate in us-east-1
+
+  S3Origin:
+    Type: String
+    Description: Do you have an S3 Origin?
+    AllowedValues:
+      - Yes
+      - No 
+    Default: Yes
+  
+  S3OriginName: 
+    Type: String
+    Description: The s3 Origin name
+    Default: ""
+
+  ALBOrigin:
+    Type: String
+    Description: Do you have an ALB Origin
+    AllowedValues:
+      - Yes
+      - No 
+  ALBOriginName: 
+    Type: String
+    Description: The ALB DNS name
+    Default: ""
+
+
+Conditions:
+
+  IsProd: !Equals [!Ref Environment, "prod"]
+  IsDev: !Equals [!Ref Environment, "dev"]
+  IsS3Origin: !Equals [!Ref S3Origin, true]
+  IsALBOrigin: !Equals [!Ref ALBOrigin, true]
+
+Resources:
+
+  # Gates the dev distribution behind HTTP Basic Auth without needing a WAF or a fixed IP.
+  # The login is generated here; read it from Secrets Manager (username / password keys).
+  # The function only picks up a new password when this stack updates the function.
+  DevBasicAuthSecret:
+    Type: AWS::SecretsManager::Secret
+    Condition: IsDev
+    Properties:
+      Name: !Sub "${ApplicationName}-${Environment}-cloudfront-basic-auth"
+      Description: Login for the dev CloudFront distribution (HTTP Basic Auth)
+      GenerateSecretString:
+        SecretStringTemplate: !Sub '{"username": "${ApplicationName}"}'
+        GenerateStringKey: password
+        PasswordLength: 24
+        # Letters and digits only, so the value is safe inside the JS string below.
+        ExcludePunctuation: true
+
+  DevBasicAuthFunction:
+    Type: AWS::CloudFront::Function
+    Condition: IsDev
+    Properties:
+      Name: !Sub "${ApplicationName}-${Environment}-basic-auth"
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Basic auth gate for the dev distribution
+        Runtime: cloudfront-js-2.0
+      FunctionCode: !Sub |
+        var CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        function b64(s) {
+          var out = "", i = 0;
+          while (i < s.length) {
+            var a = s.charCodeAt(i++), b = s.charCodeAt(i++), c = s.charCodeAt(i++);
+            var n = (a << 16) | ((b || 0) << 8) | (c || 0);
+            out += CHARS[(n >> 18) & 63] + CHARS[(n >> 12) & 63] +
+              (isNaN(b) ? "=" : CHARS[(n >> 6) & 63]) +
+              (isNaN(c) ? "=" : CHARS[n & 63]);
+          }
+          return out;
+        }
+        var EXPECTED = "Basic " + b64(
+          "{{resolve:secretsmanager:${DevBasicAuthSecret}:SecretString:username}}" + ":" +
+          "{{resolve:secretsmanager:${DevBasicAuthSecret}:SecretString:password}}");
+
+        function handler(event) {
+          var headers = event.request.headers;
+          if (!headers.authorization || headers.authorization.value !== EXPECTED) {
+            return {
+              statusCode: 401,
+              statusDescription: "Unauthorized",
+              headers: { "www-authenticate": { value: "Basic realm=\"dev\"" } }
+            };
+          }
+          return event.request;
+        }
+
+  S3OriginAccessControl:
+    Type: "AWS::CloudFront::OriginAccessControl"
+    Condition: IsS3Origin
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${ApplicationName}-${Environment}-OAC"
+        Description: "OAC for S3 "
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  CloudFrontDistribution:
+    Type: "AWS::CloudFront::Distribution"
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        HttpVersion: http2
+        DefaultRootObject: index.html
+        Aliases: !If [IsProd, !Ref ProdDomainNames , !Ref DevDomainNames] 
+        Origins:
+          - !If
+            - IsS3Origin
+            -
+              Id: S3Origin
+              DomainName: !Ref S3OriginName 
+              OriginAccessControlId: !GetAtt S3OriginAccessControl.Id
+              S3OriginConfig:
+                OriginAccessIdentity: ""
+            - !Ref AWS::NoValue
+          - !If
+            - IsALBOrigin
+            -
+              Id: ALBOrigin
+              DomainName: !Ref ALBOriginName
+              CustomOriginConfig:
+                OriginProtocolPolicy: https-only
+                OriginSSLProtocols:
+                  - TLSv1.2
+            - !Ref AWS::NoValue
+        
+        CacheBehaviors:
+          - !If
+            - IsALBOrigin
+            -
+              PathPattern: "/api/*"
+              TargetOriginId: ALBOrigin
+              ViewerProtocolPolicy: redirect-to-https
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+              CachedMethods: [GET, HEAD]
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b398481b848
+              OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-549283e50133
+            - !Ref "AWS::NoValue"
+        
+        DefaultCacheBehavior:
+          TargetOriginId: !If [IsS3Origin, S3Origin, ALBOrigin]
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: !If [IsS3Origin, [GET, HEAD], [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]]
+          CachedMethods: [GET, HEAD]
+          CachePolicyId: !If [IsS3Origin, 658327ea-f89d-4fab-a63d-7e88639e58f6, 4135ea2d-6df8-44a3-9df3-4b5a84be39ad]
+          OriginRequestPolicyId: !If [IsS3Origin, !Ref AWS::NoValue, b689b0a8-53d0-40ab-baf2-68738e2966ac]
+          Compress: true
+          FunctionAssociations: !If
+            - IsDev
+            - - EventType: viewer-request
+                FunctionARN: !GetAtt DevBasicAuthFunction.FunctionMetadata.FunctionARN
+            - !Ref AWS::NoValue
+        
+        ViewerCertificate:
+          AcmCertificateArn: !Ref CFSSLCertificate
+          SslSupportMethod: sni-only
+          MinimumProtocolVersion: TLSv1.2_2021
+
+  CloudFrontDNSRecordApex:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneName: !Sub "${DomainName}."
+      Name: !Ref DomainName
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt CloudFrontDistribution.DomainName
+        HostedZoneId: Z2FDTNDATAQYW2
+        EvaluateTargetHealth: false
+
+  CloudFrontDNSRecordWww:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneName: !Sub "${DomainName}."
+      Name: !Sub "www.${DomainName}"
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt CloudFrontDistribution.DomainName
+        HostedZoneId: Z2FDTNDATAQYW2
+        EvaluateTargetHealth: false

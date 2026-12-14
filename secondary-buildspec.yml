@@ -1,0 +1,60 @@
+version: 0.2
+
+phases:
+  build:
+    commands:
+      - |
+        WEBSITE_SYNCED="false"
+        SYNC_FAILED="false"
+
+        if [ "$MultiRegion" = "true" ]; then
+          REGIONS="Primary Second Third Fourth Fifth Sixth"
+        else
+          REGIONS="Primary"
+        fi
+
+        for R in $REGIONS; do
+          REGION_VAR=$(eval echo \$${R}Region)
+          [ -z "$REGION_VAR" ] && continue
+
+          WEBSITE_BUCKET="${Application}-${Environment}-website-${AccountId}-${REGION_VAR}"
+          echo "Checking for website bucket: $WEBSITE_BUCKET"
+
+          if aws s3api head-bucket --bucket "$WEBSITE_BUCKET" --region "$REGION_VAR" 2>/dev/null; then
+            echo "Bucket exists! Syncing website files for $REGION_VAR..."
+            if aws s3 sync "website-files/$REGION_VAR/" "s3://$WEBSITE_BUCKET/" --delete --region "$REGION_VAR"; then
+              WEBSITE_SYNCED="true"
+            else
+              echo "Sync failed for $WEBSITE_BUCKET"
+              SYNC_FAILED="true"
+            fi
+          else
+            echo "Bucket $WEBSITE_BUCKET does not exist. Skipping sync."
+          fi
+        done
+
+        if [ "$WEBSITE_SYNCED" = "true" ]; then
+          if [ -z "$DomainName" ]; then
+            echo "DomainName not set. Skipping invalidation."
+          else
+            DIST_IDS=$(aws cloudfront list-distributions \
+              --query "DistributionList.Items[?Aliases.Items && Aliases.Items[?ends_with(@, '.${DomainName}') || @ == '${DomainName}']].Id" \
+              --output text)
+
+            if [ -n "$DIST_IDS" ] && [ "$DIST_IDS" != "None" ]; then
+              for DIST_ID in $DIST_IDS; do
+                echo "Invalidating CloudFront distribution $DIST_ID..."
+                aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*" || echo "Invalidation failed for $DIST_ID, continuing."
+              done
+            else
+              echo "No CloudFront distribution found for $DomainName. Skipping invalidation."
+            fi
+          fi
+        else
+          echo "No website bucket synced. Skipping invalidation."
+        fi
+
+        if [ "$SYNC_FAILED" = "true" ]; then
+          echo "One or more website syncs failed."
+          exit 1
+        fi

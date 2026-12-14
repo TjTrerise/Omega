@@ -1,0 +1,211 @@
+AWSTemplateFormatVersion: 2010-09-09
+Description: Customer managed key template for multi region pipeline deployments
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Project information
+        Parameters:
+          - ApplicationName
+          - Environment
+
+Parameters:
+
+  Environment:
+    Description: The name of the environment
+    Type: String
+    AllowedValues:
+      - prod
+      - stage
+      - dev
+    Default: dev
+
+  ApplicationName:
+    Description: The name of the application 
+    Type: String
+    Default: omega
+    AllowedPattern: '^[a-z0-9\-]+$'
+    ConstraintDescription: Application name is required and can only contain letters, numbers, and hyphens (no spaces).
+
+  MultiRegionKeyId:
+    Type: String
+    Description: If you are creating a replica key enter, otherwise leave blank. (e.g /mrk-a682fc4733ad4232833f8fb689e30a9d)
+    Default: ""
+
+  UniquePrefix:
+    Type: String
+    Description: A prefix to add to your buckets to make them unique
+    AllowedPattern: '^[a-z0-9\-]+$'
+
+  PrimaryRegion:
+    Type: String
+    Description: Enter the name of your primary region.
+    MinLength: 1
+    AllowedPattern: ^[a-z]+-[a-z]+-[0-9]$
+    ConstraintDescription: It must be a valid region format
+
+  AdministrationRoleName:
+    Type: String
+    Default: AWSCloudFormationStackSetAdministrationRole
+    Description: "The name of the administration role. Defaults to 'AWSCloudFormationStackSetAdministrationRole'."
+
+  ExecutionRoleName:
+    Type: String
+    Default: AWSCloudFormationStackSetExecutionRole
+    Description: "The name of the execution role that can assume this role. Defaults to 'AWSCloudFormationStackSetExecutionRole'."
+
+Conditions:
+  
+  IsPrimaryRegion: !Equals [!Ref AWS::Region, !Ref PrimaryRegion]
+  CreateReplicaKey: !Not [!Condition IsPrimaryRegion]
+
+
+Resources:  
+
+  AdministrationRole:
+    Type: AWS::IAM::Role
+    Condition: IsPrimaryRegion
+    Properties:
+      RoleName: !Ref AdministrationRoleName
+      AssumeRolePolicyDocument:
+        Version: 2012-10-17
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      Path: /
+      Policies:
+        - PolicyName: AssumeRole-AWSCloudFormationStackSetExecutionRole
+          PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sts:AssumeRole
+                Resource:
+                  - !Sub 'arn:*:iam::*:role/${ExecutionRoleName}'
+
+  StackSetExecutionRole:
+    Type: AWS::IAM::Role
+    DependsOn: AdministrationRole
+    Condition: IsPrimaryRegion
+    Properties:
+      RoleName: !Ref ExecutionRoleName
+      Path: /
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub arn:aws:iam::${AWS::AccountId}:role/${AdministrationRoleName}
+            Action: sts:AssumeRole
+  
+      Policies:
+        - PolicyName: StackSetExecutionAdminAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: "*"
+                Resource: "*"
+
+
+  PrimaryKey:
+    Type: AWS::KMS::Key
+    Condition: IsPrimaryRegion
+    DependsOn: AdministrationRole
+    Properties:
+      Description: Primary Key for Cross-Region Pipeline
+      MultiRegion: true 
+      EnableKeyRotation: true 
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: EnableRootPermissions
+            Effect: Allow
+            Principal:
+              AWS: !Sub arn:aws:iam::${AWS::AccountId}:root
+            Action: kms:*
+            Resource: '*'
+      
+          - Sid: AllowPipelineServices
+            Effect: Allow
+            Principal:
+              Service:
+                - codepipeline.amazonaws.com
+                - codebuild.amazonaws.com
+            Action:
+              - kms:Encrypt
+              - kms:Decrypt
+              - kms:GenerateDataKey*
+            Resource: '*'
+      Tags:
+      - Key: Application
+        Value: !Ref ApplicationName
+      - Key: Environment
+        Value: !Ref Environment
+
+
+  ReplicaKey:
+    Type: AWS::KMS::ReplicaKey
+    Condition: CreateReplicaKey
+    Properties:
+      Description: Replica key for Cross-Region Pipeline
+      PrimaryKeyArn: !Ref MultiRegionKeyId
+      Enabled: true
+      PendingWindowInDays: 7
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: Enable IAM User Permissions
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:aws:iam::${AWS::AccountId}:root'
+            Action: 'kms:*'
+            Resource: '*'
+          - Sid: Allow CodePipeline Access
+            Effect: Allow
+            Principal:
+              Service: codepipeline.amazonaws.com
+            Action:
+              - 'kms:Decrypt'
+              - 'kms:GenerateDataKey*'
+              - 'kms:Encrypt'
+            Resource: '*'
+      Tags:
+      - Key: Application
+        Value: !Ref ApplicationName
+      - Key: Environment
+        Value: !Ref Environment
+
+  ArtifactBuckets:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${ApplicationName}-${Environment}-${UniquePrefix}-${AWS::AccountId}-${AWS::Region}"
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !If [IsPrimaryRegion, !GetAtt PrimaryKey.Arn, !GetAtt ReplicaKey.Arn]
+      Tags:
+      - Key: Application
+        Value: !Ref ApplicationName
+      - Key: Environment
+        Value: !Ref Environment
+
+Outputs:
+  
+  PrimaryKeyArn:
+    Description: The customer managed Key ARN
+    Value: !If [IsPrimaryRegion, !GetAtt PrimaryKey.Arn, !GetAtt ReplicaKey.Arn]
+  
+  ArtifactBuckets:
+    Description: The regional bucket for cross region deployment
+    Value: !Ref ArtifactBuckets

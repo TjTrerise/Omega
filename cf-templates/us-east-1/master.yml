@@ -1,0 +1,635 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Main VPC infrastructure template 08/02/25
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Application name and environment type.
+        Parameters:
+          - ApplicationName
+          - Environment
+      - Label:
+          default: Subnet stack Parameters
+        Parameters:
+          - Subnet3
+          - PublicELB
+          - NATGatewayCreationA
+          - NATGatewayCreationB
+          - NATGatewayCreationC
+      - Label: 
+          default: The security group stack configuration
+        Parameters:
+          - PublicIP
+          - PublicIPCIDR
+          - DatabaseOS
+      - Label:
+          default: Logging configuration
+        Parameters:
+          - WAFLogging
+          - NewLogBucket
+      - Label:
+          default: WAF configuration
+        Parameters:
+          - OnlyAllowCloudFrontRule
+          - AWSManagedRulesAmazonIpReputationListRule
+          - CustomIPReputationListsRule
+          - AWSManagedRulesAnonymousIpListRule
+          - BadBotRule
+          - AWSManagedRulesSQLiRule
+          - CustomSqlInjectionRule
+          - CustomXssRule
+          - CustomScannersAndProbesRule
+          - CustomHttpFloodRegularRule
+          - CustomBadBotRuleFilter
+      - Label:
+          default: Whistlisted IP Configuration 
+        Parameters:
+         - AddWhitelist
+         - WhitelistParameter
+
+    ParameterLabels:
+      ApplicationName:
+        default: "Application Name"
+      Environment:
+        default: "Deployment Environment"
+      Subnet3:
+        default: "Third Subnet"
+      PublicELB:
+        default: "Public ELB Subnets"
+      NATGatewayCreationA:
+        default: "NAT Gatway Ceation A"
+      NATGatewayCreationB:
+        default: "NAT Gatway Ceation B"
+      NATGatewayCreationC:
+        default: "NAT Gatway Ceation C"
+      PublicIP:
+        default: "Public IP"
+      PublicIPCIDR:
+        default: "Public IP CIDR"
+      DatabaseOS:
+        default: "Database Operating System"
+      WAFLogging:
+        default: "WAF Logging"
+      NewLogBucket:
+        default: "New Log Bucket"
+      OnlyAllowCloudFrontRule:
+        default: "Only Allow CloudFront Rule"
+      AWSManagedRulesAmazonIpReputationListRule:
+        default: "AWS Managed Rules IP Reputation List"
+      CustomIPReputationListsRule:
+        default: "Custom IP Reputation List"
+      AWSManagedRulesAnonymousIpListRule:
+        default: "AWS Managed Anonymous IP List"
+      BadBotRule:
+        default: "Bad Bot Rule"
+      AWSManagedRulesSQLiRule:
+        default: "AWS Managed SQL Injection Rule"
+      CustomSqlInjectionRule:
+        default: "Custom SQL Injection Rule"
+      CustomXssRule:
+        default: "Custom Xss Rule"
+      CustomScannersAndProbesRule:
+        default: "Custom Scanners & Probes Rule"
+      CustomHttpFloodRegularRule:
+        default: "Custom HTTP Flooding Rule"
+      CustomBadBotRuleFilter:
+        default: "Custom Bad Bot FIlter"
+      AddWhitelist:
+        default: "Add Whitelist"
+      WhitelistParameter:
+        default: "Whitelist Parameter"
+
+Parameters:
+
+# Application Information  
+  Environment:
+    Description: The name of the environment
+    Type: String
+    AllowedValues:
+      - prod
+      - stage
+      - dev
+      - test
+    Default: dev
+ 
+  ApplicationName:
+    Description: The name of the application 
+    Type: String
+    AllowedPattern: '^[a-z0-9-]+$'
+    ConstraintDescription: "Application name is required and can only contain letters, numbers, and hyphens (no spaces)."
+
+
+# Subnet Configuration 
+  Subnet3:
+    Description: Create a third subnet?
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+  PublicELB:
+    Description: Do you want your load balancers to be in public subnets?
+    Type: String
+    AllowedValues:
+      - Yes
+      - No 
+    Default: Yes
+  NATGatewayCreationA:
+    Description: Do you want to create a NGW for NAT subnet A?
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+  NATGatewayCreationB:
+    Description: Do you want to create a NGW for NAT subnet B?
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+  NATGatewayCreationC:
+    Description: Do you want to create a NGW for NAT subnet C?
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+
+# Security Group Configuration
+  PublicIP:
+    Type: String
+    Description: The IP for the bastion security group. Leave No if not required.
+    Default: No
+    ConstraintDescription: "Must be 'No' or a valid IPv4 address (e.g., 10.0.0.1)."
+  PublicIPCIDR:
+    Type: String
+    Description: The IP CIDR notation
+    Default: 32
+    AllowedPattern: '^([0-9]|[1-2][0-9]|3[0-2])|$'
+    ConstraintDescription: Must be a number between 0 and 32 or left blank.
+  DatabaseOS:
+    Description: The operating system of the DatabaseOS
+    Type: String
+    AllowedValues:
+      - MySQL
+      - PostgreSQL
+      - Microsoft SQL
+      - MongoDB
+      - Redis
+      - Memcached
+      - Cassandra
+      - N/A
+    Default: N/A
+
+# WAF Configuration
+
+  WAFLogging:
+    Type: String
+    Description: Do you want to enable WAF logging?
+    Default: No
+    AllowedValues:
+      - Yes
+      - No
+  NewLogBucket:
+    Type: String
+    Description: Do you want to create a log bucket? 
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+  AddWhitelist:
+    Type: String
+    Description: Do you have a parameter store value with EIPs for the whitelist?
+    AllowedValues:
+      - Yes
+      - No
+    Default: Yes
+  WhitelistParameter:
+    Type: String
+    Description: The parameter store value where whitelist IPs will be kept.
+  OnlyAllowCloudFrontRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a rule for a secret CloudFront header?
+    Default: No
+  AWSManagedRulesAmazonIpReputationListRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a rule usingAmazon IP Reputation List?
+    Default: No
+  CustomIPReputationListsRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a rule for a custom IP reputation list?
+    Default: No
+  AWSManagedRulesAnonymousIpListRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a rule using Amazon anonymous IP list?
+    Default: No
+  BadBotRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a bad bot rule based on an IP set?
+    Default: No
+  AWSManagedRulesSQLiRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a rule using Amazon managed SQL injection settings?
+    Default: No
+  CustomSqlInjectionRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a custom rule for SQL injection?
+    Default: No
+  CustomXssRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a custom rule for Xss?
+    Default: No
+  CustomScannersAndProbesRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a custom rule for scanners and probes?
+    Default: No
+  CustomHttpFloodRegularRule:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a custom rule for HTTP flooding?
+    Default: No
+  CustomBadBotRuleFilter:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Description: Do you want to make a custom rule for a bad bot filter? 
+    Default: No
+  
+  DeployGlobalWAF:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+    Description: Deploy a WAF for CloudFront
+
+  DeployRegionalWAF:
+    Type: String
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+    Description: Deploy a regional WAF for API Endpoints or Application Load Balancers
+
+
+  WebsiteUniquePrefix:
+    Type: String
+    Description: A prefix to add to your buckets to make them unique
+    AllowedPattern: '^[a-z0-9\-]+$'
+    Default: website
+  
+
+  DeployCloudFront:
+    Type: String
+    Description: Do you want to deploy CloudFront?
+    AllowedValues:
+      - Yes
+      - No
+    Default: No
+  
+  DomainName:
+    Type: String
+    Description: The name of the domain used for the application
+
+  DevDomainNames:
+    Description: The domain names of the dev environment
+    Type: CommaDelimitedList
+
+  ProdDomainNames:
+    Description: The domain names of the prod environment
+    Type: CommaDelimitedList
+
+  CFSSLCertificate:
+    Type: String
+    Description: ARN for the SSL certificate in us-east-1
+
+  S3Origin:
+    Type: String
+    Description: Do you have an S3 Origin
+    AllowedValues:
+      - Yes
+      - No 
+    Default: Yes
+
+  ALBOrigin:
+    Type: String
+    Description: Do you have an S3 Origin
+    AllowedValues:
+      - Yes
+      - No 
+  ALBOriginName: 
+    Type: String
+    Description: The ALB DNS name
+
+Conditions:
+
+  CreateSubnet3: !Equals [!Ref Subnet3, true]
+  GlobalWAFDeployment: !And [ !Equals [!Ref DeployGlobalWAF, true], !Equals [!Ref "AWS::Region", "us-east-1"]]
+  RegionalWAFDeployment: !Equals [!Ref DeployRegionalWAF, true]
+  EnableCloudFront: !Equals [!Ref DeployCloudFront, true]
+
+Resources:
+
+  VPCStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: vpc.yml
+      TimeoutInMinutes: 10
+      Parameters:
+        Environment: !Ref Environment
+        ApplicationName: !Ref ApplicationName
+  
+  SubnetStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: subnets.yml
+      TimeoutInMinutes: 10
+      Parameters:
+        Environment: !Ref Environment
+        ApplicationName: !Ref ApplicationName
+        VPC: !GetAtt VPCStack.Outputs.VPC
+        PublicRouteTable: !GetAtt VPCStack.Outputs.PublicRouteTable
+        PrivateRouteTableA: !GetAtt VPCStack.Outputs.PrivateRouteTableA
+        PrivateRouteTableB: !GetAtt VPCStack.Outputs.PrivateRouteTableB
+        VPCAcl: !GetAtt VPCStack.Outputs.VPCAcl
+        Subnet3: !Ref Subnet3
+        PublicELB: !Ref PublicELB
+        NATGatewayCreationA: !Ref NATGatewayCreationA
+        NATGatewayCreationB: !Ref NATGatewayCreationB
+        NATGatewayCreationC: !Ref NATGatewayCreationC
+
+  GatewayEndPointStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: gw-endpoints.yml
+      TimeoutInMinutes: 10
+      Parameters:
+        Environment: !Ref Environment
+        ApplicationName: !Ref ApplicationName
+        VPC: !GetAtt VPCStack.Outputs.VPC
+        PrivateRouteTableA: !GetAtt VPCStack.Outputs.PrivateRouteTableA
+        PrivateRouteTableB: !GetAtt VPCStack.Outputs.PrivateRouteTableB
+        PrivateRouteTableC: !If [CreateSubnet3, !GetAtt SubnetStack.Outputs.PrivateRouteTableC, !Ref 'AWS::NoValue']
+
+  SecurityGroupStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: security-groups.yml
+      TimeoutInMinutes: 10
+      Parameters:
+        Environment: !Ref Environment
+        ApplicationName: !Ref ApplicationName
+        VPC: !GetAtt VPCStack.Outputs.VPC
+        PublicIP: !Ref PublicIP
+        PublicIPCIDR: !Ref PublicIPCIDR
+        DatabaseOS: !Ref DatabaseOS
+
+
+  WAFStack:
+    Type: AWS::CloudFormation::Stack
+    Condition: GlobalWAFDeployment
+    Properties:
+      TemplateURL: waf/waf.yml
+      TimeoutInMinutes: 10
+      Parameters:
+        Environment: !Ref Environment
+        ApplicationName: !Ref ApplicationName
+        EndpointType: "CloudFront"
+        WAFLogging: !Ref WAFLogging
+        NewLogBucket: !Ref NewLogBucket
+        AddWhitelist: !Ref AddWhitelist
+        WhitelistParameter: !Ref WhitelistParameter
+        OnlyAllowCloudFrontRule: !Ref OnlyAllowCloudFrontRule
+        AWSManagedRulesAmazonIpReputationListRule: !Ref AWSManagedRulesAmazonIpReputationListRule
+        CustomIPReputationListsRule: !Ref CustomIPReputationListsRule
+        AWSManagedRulesAnonymousIpListRule: !Ref AWSManagedRulesAnonymousIpListRule
+        BadBotRule: !Ref BadBotRule
+        AWSManagedRulesSQLiRule: !Ref AWSManagedRulesSQLiRule
+        CustomSqlInjectionRule: !Ref CustomSqlInjectionRule
+        CustomXssRule: !Ref CustomXssRule
+        CustomScannersAndProbesRule: !Ref CustomScannersAndProbesRule
+        CustomHttpFloodRegularRule: !Ref CustomHttpFloodRegularRule
+        CustomBadBotRuleFilter: !Ref CustomBadBotRuleFilter
+
+  RegionalWAFStack:
+    Type: AWS::CloudFormation::Stack
+    Condition: RegionalWAFDeployment
+    Properties:
+      TemplateURL: waf/waf.yml
+      TimeoutInMinutes: 10
+      Parameters:
+        Environment: !Ref Environment
+        ApplicationName: !Ref ApplicationName
+        EndpointType: "ALB"
+        WAFLogging: !Ref WAFLogging
+        NewLogBucket: !Ref NewLogBucket
+        AddWhitelist: !Ref AddWhitelist
+        WhitelistParameter: !Ref WhitelistParameter
+        OnlyAllowCloudFrontRule: !Ref OnlyAllowCloudFrontRule
+        AWSManagedRulesAmazonIpReputationListRule: !Ref AWSManagedRulesAmazonIpReputationListRule
+        CustomIPReputationListsRule: !Ref CustomIPReputationListsRule
+        AWSManagedRulesAnonymousIpListRule: !Ref AWSManagedRulesAnonymousIpListRule
+        BadBotRule: !Ref BadBotRule
+        AWSManagedRulesSQLiRule: !Ref AWSManagedRulesSQLiRule
+        CustomSqlInjectionRule: !Ref CustomSqlInjectionRule
+        CustomXssRule: !Ref CustomXssRule
+        CustomScannersAndProbesRule: !Ref CustomScannersAndProbesRule
+        CustomHttpFloodRegularRule: !Ref CustomHttpFloodRegularRule
+        CustomBadBotRuleFilter: !Ref CustomBadBotRuleFilter
+
+
+  S3WebsiteBucket:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: s3.yml
+      TimeoutInMinutes: 10
+      Parameters: 
+        Environment: !Ref Environment
+        ApplicationName: !Ref ApplicationName
+        WebsiteUniquePrefix: !Ref WebsiteUniquePrefix
+      
+
+  CloudFront: 
+    Type: AWS::CloudFormation::Stack
+    Condition: EnableCloudFront
+    Properties: 
+      TemplateURL: cloudfront.yml
+      TimeoutInMinutes: 10
+      Parameters: 
+        Environment: !Ref Environment
+        ApplicationName: !Ref ApplicationName
+        DomainName: !Ref DomainName
+        DevDomainNames: !Join [",", !Ref DevDomainNames]
+        ProdDomainNames: !Join [",", !Ref ProdDomainNames]
+        CFSSLCertificate: !Ref CFSSLCertificate
+        S3Origin: !Ref S3Origin
+        S3OriginName: !GetAtt S3WebsiteBucket.Outputs.WebsiteBucketDomainName
+        ALBOrigin: !Ref ALBOrigin
+        ALBOriginName: !Ref ALBOriginName
+
+
+Outputs: 
+# VPC Outputs
+  VPC:
+    Description: VPC ID
+    Value: !GetAtt VPCStack.Outputs.VPC
+    
+  
+  PublicRouteTable:
+    Description: Public Route Table
+    Value: !GetAtt VPCStack.Outputs.PublicRouteTable
+  
+  PrivateRouteTableA:
+    Description: Private Route Table A
+    Value: !GetAtt VPCStack.Outputs.PrivateRouteTableA
+
+  PrivateRouteTableB:
+    Description: Private Route Table B
+    Value: !GetAtt VPCStack.Outputs.PrivateRouteTableB
+
+  VPCAcl:
+    Description: Network ACL
+    Value: !GetAtt VPCStack.Outputs.VPCAcl
+
+# Subnet Outputs
+
+  PrivateRouteTableC:
+    Condition: CreateSubnet3
+    Description: Private Route Table C
+    Value: !GetAtt SubnetStack.Outputs.PrivateRouteTableC
+
+  AppSubnetA:
+    Description: App Subnet ID
+    Value: !GetAtt SubnetStack.Outputs.AppSubnetA
+  
+  AppSubnetB:
+    Description: App Subnet ID
+    Value: !GetAtt SubnetStack.Outputs.AppSubnetB
+  
+  AppSubnetC:
+    Condition: CreateSubnet3
+    Description: App Subnet ID
+    Value: !GetAtt SubnetStack.Outputs.AppSubnetC
+  
+  ELBSubnetA:
+    Description: ELB Subnet ID
+    Value: !GetAtt SubnetStack.Outputs.ELBSubnetA
+  
+  ELBSubnetB:
+    Description: ELB Subnet ID
+    Value: !GetAtt SubnetStack.Outputs.ELBSubnetB
+  
+  ELBSubnetC:
+    Condition: CreateSubnet3
+    Description: ELB Subnet ID
+    Value: !GetAtt SubnetStack.Outputs.ELBSubnetC
+  
+  RDSSubnetA:
+    Description: RDS Subnet ID
+    Value: !GetAtt SubnetStack.Outputs.RDSSubnetA
+  
+  RDSSubnetB:
+    Description: RDS Subnet ID
+    Value: !GetAtt SubnetStack.Outputs.RDSSubnetB
+  
+  RDSSubnetC:
+    Condition: CreateSubnet3
+    Description: RDS Subnet ID
+    Value: !GetAtt SubnetStack.Outputs.RDSSubnetC
+
+  RDSSubnetGroup:
+    Description: RDS Subnet Group
+    Value: !GetAtt SubnetStack.Outputs.RDSSubnetGroup
+
+  NATSubnetA:
+    Description: NAT Subnet ID
+    Value: !GetAtt SubnetStack.Outputs.NATSubnetA
+  
+  NATSubnetB:
+    Description: NAT Subnet ID
+    Value: !GetAtt SubnetStack.Outputs.NATSubnetB
+  
+  NATSubnetC:
+    Condition: CreateSubnet3
+    Description: RDS Subnet ID
+    Value: !GetAtt SubnetStack.Outputs.NATSubnetC
+
+# Gateway Endpoint Outputs
+
+  S3GatewayEndpoint:
+    Description: The S3 gateway endpoint.
+    Value: !GetAtt GatewayEndPointStack.Outputs.S3GatewayEndpoint
+  
+  DynamoDBGatewayEndpoint:
+    Description: The DynamoDB gateway endpoint.
+    Value: !GetAtt GatewayEndPointStack.Outputs.DynamoDBGatewayEndpoint
+
+# Security Group Outputs
+
+  ALBDefaultSG:
+    Description: Load Balancer Default SG
+    Value: !GetAtt SecurityGroupStack.Outputs.ALBDefaultSG
+
+  WebDefaultSG:
+    Description: Security Group For Web Facing applications
+    Value: !GetAtt SecurityGroupStack.Outputs.WebDefaultSG
+
+  IntALBDefaultSG:
+    Description: Internal Load Balancer Default SG
+    Value: !GetAtt SecurityGroupStack.Outputs.IntALBDefaultSG
+
+  AppDefaultSG:
+    Description: App Default SG
+    Value: !GetAtt SecurityGroupStack.Outputs.AppDefaultSG
+ 
+  RDSDefaultSG:
+    Description: RDS Default SG
+    Value: !GetAtt SecurityGroupStack.Outputs.RDSDefaultSG
+  
+  EFSDefaultSG:
+    Description: EFS Default SG
+    Value: !GetAtt SecurityGroupStack.Outputs.EFSDefaultSG
+
+  BastionDefaultSG:
+    Description: The Bastion default sg
+    Value: !GetAtt SecurityGroupStack.Outputs.BastionDefaultSG
+
+  LambdaDefaultSG:
+    Description: The default SG for Lambda
+    Value: !GetAtt SecurityGroupStack.Outputs.LambdaDefaultSG
+
+  EndpointDefaultSG:
+    Description: The default SG for endpoints
+    Value: !GetAtt SecurityGroupStack.Outputs.EndpointDefaultSG
