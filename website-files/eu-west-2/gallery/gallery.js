@@ -80,6 +80,7 @@
   }
 
   var CERTS = [
+    cert('AWS DevOps Engineer - Professional', 'devops-engineer-professional'),
     cert('AWS Solutions Architect - Professional', 'solutions-architect-professional'),
     cert('AWS Solutions Architect - Associate', 'solutions-architect'),
     cert('AWS Sys-Ops - Associate', 'sys-ops')
