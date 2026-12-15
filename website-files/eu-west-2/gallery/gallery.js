@@ -278,10 +278,21 @@
       items: PROJECTS,
       triggerSelector: 'a[href$="projects/projects.html"]'
     });
-    createGallery({
+    var certsGallery = createGallery({
       heading: 'Certifications',
       items: CERTS,
       triggerSelector: 'a[href$="certifications/certifications.html"]'
+    });
+
+    // Featured cert links: open the popup at the cert whose image they point to
+    document.addEventListener('click', function (e) {
+      var link = e.target.closest('a[href^="/certifications/certifications-photos/"]');
+      if (!link) return;
+      var href = link.getAttribute('href');
+      var i = CERTS.findIndex(function (c) { return c.img === href; });
+      if (i === -1) return;          // no match: let the link open the image as normal
+      e.preventDefault();
+      certsGallery.open(i);
     });
 
     // Skill links: open the popup at the matching project
