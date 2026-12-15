@@ -280,15 +280,6 @@ Resources:
               OutputArtifacts:
                 - Name: SourceArtifact
               RunOrder: 1
-        - Name: ApprovalStage
-          Actions:
-            - Name: ApproveChanges
-              ActionTypeId:
-                Category: Approval
-                Owner: AWS
-                Version: '1'
-                Provider: Manual
-              RunOrder: 2
         - Name: Deploy
           Actions:
             - Name: CreatePipeline
@@ -308,4 +299,4 @@ Resources:
                 TemplatePath: SourceArtifact::codepipeline.yml
                 TemplateConfiguration: !Sub SourceArtifact::pipeline-params/${PipelineParameterFileName}
                 Capabilities: CAPABILITY_IAM,CAPABILITY_NAMED_IAM,CAPABILITY_AUTO_EXPAND
-              RunOrder: 3
+              RunOrder: 1

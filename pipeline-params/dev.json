@@ -7,7 +7,7 @@
   "Environment": "dev",
   "PipelineSNS": "/omega/dev/emails",
   "CodeStarConnection": "28c46fab-21fe-4bb4-b97f-de0f5cdbefe2",
-  "PipelineName": "MasterPipeline",
+  "PipelineName": "Infrastructure",
   "MultiRegion": "false",
   "PrimaryRegion": "eu-west-2",
   "PrimaryArtifactBucket": "omega-dev-pipeline-artifacts-686010574419-eu-west-2",
