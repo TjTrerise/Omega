@@ -51,6 +51,22 @@
       img:   '/images/architectural-diagrams/4.manual-deployment/secure-serverless-crud-api-thumbnail.png',
       full:  '/images/architectural-diagrams/4.manual-deployment/secure-serverless-crud-api.png',
       link:  'https://github.com/TjTrerise/Manual-Deployment-Secure-Serverless-App'
+    },
+    {
+      title: 'Multi-Region CodePipeline: Stage 1, Pipeline Supplies',
+      desc: 'Before a pipeline can deploy across regions, every region needs an artifact bucket and a key that works there. A StackSet rolls out a multi-region KMS key with a replica in each target region, plus a KMS-encrypted artifact bucket per region, all from one CloudFormation template.',
+      thumb: '/images/architectural-diagrams/5.multi-region-codepipeline/multi-region-codepipeline-stage-1-thumbnail.png',
+      img:   '/images/architectural-diagrams/5.multi-region-codepipeline/multi-region-codepipeline-stage-1-thumbnail.png',
+      full:  '/images/architectural-diagrams/5.multi-region-codepipeline/multi-region-codepipeline-stage-1.png',
+      link:  'https://github.com/TjTrerise/Multi-Region-CodePipeline'
+    },
+    {
+      title: 'Multi-Region CodePipeline: Stage 2, Deploying to Six Regions',
+      desc: 'A builder pipeline deploys the master pipeline from Git. The master pipeline lints and packages a template for each region, creates a change set in up to six regions in parallel, and in production waits for manual approval before executing them.',
+      thumb: '/images/architectural-diagrams/5.multi-region-codepipeline/multi-region-codepipeline-stage-2-thumbnail.png',
+      img:   '/images/architectural-diagrams/5.multi-region-codepipeline/multi-region-codepipeline-stage-2-thumbnail.png',
+      full:  '/images/architectural-diagrams/5.multi-region-codepipeline/multi-region-codepipeline-stage-2.png',
+      link:  'https://github.com/TjTrerise/Multi-Region-CodePipeline'
     }
   ];
 

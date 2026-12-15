@@ -137,10 +137,11 @@
                 <div class="border-l-4 border-indigo-500 pl-4">
                     <h3 class="text-lg font-semibold text-slate-800 mb-1">Infrastructure as Code &amp; Automation</h3>
                     <p class="text-slate-600 leading-relaxed">
-                        CloudFormation (YAML/JSON), Python, Bash, PowerShell, AWS CLI, GitHub
+                        CloudFormation (YAML/JSON), StackSets, CodePipeline, CodeBuild, Python, Bash, PowerShell, AWS CLI, GitHub
                     </p>
                     <p class="text-sm text-slate-500 mt-2">
                         Used in:
+                        <a href="https://github.com/TjTrerise/Multi-Region-CodePipeline" data-project="Multi-Region-CodePipeline" class="text-indigo-600 hover:text-indigo-800 hover:underline font-medium">Multi-Region CodePipeline</a>,
                         <a href="https://github.com/TjTrerise/Automated-Deployment-VPC-Network-Design" data-project="Automated-Deployment-VPC-Network-Design" class="text-indigo-600 hover:text-indigo-800 hover:underline font-medium">IaC Multi-Region VPC</a>,
                         <a href="https://github.com/TjTrerise/Automated-Deployment-Multi-Tier-Web-App" data-project="Automated-Deployment-Multi-Tier-Web-App" class="text-indigo-600 hover:text-indigo-800 hover:underline font-medium">IaC Multi-Tier Web App</a>
                     </p>
@@ -160,7 +161,18 @@
         <!-- Featured Projects Section -->
         <section class="w-full max-w-4xl bg-white shadow-lg rounded-xl p-6 sm:p-8 mb-8">
             <h2 class="text-2xl sm:text-3xl font-bold text-slate-800 mb-4">Featured Projects</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <!-- Multi-Region CodePipeline -->
+                <div class="bg-slate-50 rounded-lg shadow-md overflow-hidden transform hover:scale-105 transition duration-300">
+                    <img src="/images/architectural-diagrams/5.multi-region-codepipeline/multi-region-codepipeline-stage-2-thumbnail.png" alt="Multi-Region CodePipeline architecture diagram" class="w-full h-40 object-cover">
+                    <div class="p-4">
+                        <h3 class="text-lg font-semibold text-slate-800 mb-2">Multi-Region CodePipeline</h3>
+                        <p class="text-sm text-slate-600 mb-4">
+                            A CI/CD pipeline that deploys CloudFormation to up to six AWS regions, using multi-region KMS keys, StackSets and per-region change sets with approval before production.
+                        </p>
+                        <a href="https://github.com/TjTrerise/Multi-Region-CodePipeline" class="text-indigo-600 hover:text-indigo-800 font-medium">Learn More &rarr;</a>
+                    </div>
+                </div>
                 <!-- Project 1 -->
                 <div class="bg-slate-50 rounded-lg shadow-md overflow-hidden transform hover:scale-105 transition duration-300">
                     <img src="/images/architectural-diagrams/2.automated-deployment/iac-multi-region-vpc-thumbnail.png" alt="IaC Multi-Region VPC With AWS Transit Gateway" class="w-full h-40 object-cover">

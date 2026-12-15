@@ -419,10 +419,10 @@ Resources:
                       - pipeline-supplies.yml
         # Single region uses ArtifactStore; ArtifactStores is only for cross-region pipelines.
         ArtifactStore: !If
-          - NotMultiRegion
+          - IsMultiRegion
+          - !Ref "AWS::NoValue"
           - Location: !Ref NotMultiRegionArtifactBucket
             Type: S3
-          - !Ref "AWS::NoValue"
         ArtifactStores: !If
           - IsMultiRegion
           - - Region: !Ref "AWS::Region"
